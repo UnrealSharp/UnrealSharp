@@ -961,7 +961,7 @@ public class FunctionExporter
             {
                 string genericTypes = string.Join(", ", CustomStructParamTypes);
                 builder.AppendLine($"IntPtr Specialization = {Function.SourceName}_GetSpecialization<{genericTypes}>();");
-                builder.AppendStackAllocFunction($"{Function.SourceName}_ParamsSize<{genericTypes}>()",
+                builder.AppendStackAllocFunction($"{ExporterCallbacks.Bind_UFunction}.CallGetNativeFunctionParamsSize(Specialization)",
                     "Specialization");
             }
             else
@@ -1272,13 +1272,7 @@ public class FunctionExporter
         {
             return name;
         }
-        
-        int precedingCustomStructParams = parameter.GetPrecedingCustomStructParams();
-        if (precedingCustomStructParams > 0)
-        {
-            return name + $"<{string.Join(", ", CustomStructParamTypes.GetRange(0, precedingCustomStructParams))}>()";
-        }
-        
-        return name;
+
+        return $"CallGetPropertyOffsetFromName(Specialization, \"{parameter.EngineName}\")";
     }
 }
