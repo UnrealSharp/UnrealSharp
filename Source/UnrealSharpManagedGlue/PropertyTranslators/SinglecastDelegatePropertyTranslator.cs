@@ -18,8 +18,7 @@ public class SinglecastDelegatePropertyTranslator : DelegateBasePropertyTranslat
     public override bool CanExport(UhtProperty property)
     {
         UhtDelegateProperty delegateProperty = (UhtDelegateProperty) property;
-        bool hasReturnValue = delegateProperty.Function.ReturnProperty != null;
-        return delegateProperty.Function.CanExportParameters() && !hasReturnValue;
+        return delegateProperty.Function.CanExportParameters();
     }
     
     public override string GetManagedType(UhtProperty property)
