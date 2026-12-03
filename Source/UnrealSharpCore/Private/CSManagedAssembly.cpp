@@ -238,11 +238,11 @@ TSharedPtr<FGCHandle> UCSManagedAssembly::CreateManagedObjectFromNative(const UO
 {
 	UClass* Class = FCSClassUtilities::GetFirstNonBlueprintClass(Object->GetClass());
 	TSharedPtr<FCSManagedTypeDefinition> ManagedTypeDefinition = FindOrAddManagedTypeDefinition(Class);
-	return CreateManagedObjectFromNative(Object, ManagedTypeDefinition->GetTypeGCHandle());
+	return CreateManagedObjectFromNative(Object, ManagedTypeDefinition->GetTypeGCHandle(), Class->GetDefaultObject());
 }
 
 TSharedPtr<FGCHandle> UCSManagedAssembly::CreateManagedObjectFromNative(
-	const UObject* Object, const TSharedPtr<FGCHandle>& TypeGCHandle)
+	const UObject* Object, const TSharedPtr<FGCHandle>& TypeGCHandle, UObject* ConstructionTarget)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UCSManagedAssembly::CreateManagedObjectFromNative);
 
@@ -253,14 +253,21 @@ TSharedPtr<FGCHandle> UCSManagedAssembly::CreateManagedObjectFromNative(
 		return nullptr;
 	}
 
+	UObject* ConstructedObject = ConstructionTarget ? ConstructionTarget : const_cast<UObject*>(Object);
+
 	TCHAR* Error = nullptr;
 	FGCHandle NewObjectHandle = GetManagedCallbacks().
-		CreateNewManagedObject(Object, TypeGCHandle->GetPointer(), &Error);
+		CreateNewManagedObject(Object, ConstructedObject, TypeGCHandle->GetPointer(), &Error);
 
 	if (NewObjectHandle.IsNull())
 	{
 		UE_LOGFMT(LogUnrealSharp, Fatal, "Failed to create managed counterpart for {0}:\n{1}", Object->GetName(),
 		          Error);
+	}
+	
+	if (ConstructedObject->HasAnyFlags(RF_ClassDefaultObject) && FCSClassUtilities::DeclaresConfigProperty(ConstructedObject->GetClass()))
+	{
+		ConstructedObject->LoadConfig(nullptr, nullptr, UE::LCPF_ReadParentSections);
 	}
 
 	TSharedPtr<FGCHandle> Handle = MakeShared<FGCHandle>(NewObjectHandle);

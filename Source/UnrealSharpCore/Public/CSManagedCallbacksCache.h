@@ -13,7 +13,7 @@ struct FGCHandle;
 
 struct FCSManagedCallbacks
 {
-	using ManagedCallbacks_CreateNewManagedObject = FGCHandleIntPtr(__stdcall*)(const void*, void*, TCHAR**);
+	using ManagedCallbacks_CreateNewManagedObject = FGCHandleIntPtr(__stdcall*)(const void*, const void*, void*, TCHAR**);
 	using ManagedCallbacks_CreateNewManagedObjectWrapper = FGCHandleIntPtr(__stdcall*)(void*, void*);
 	using ManagedCallbacks_InvokeManagedMethod = int(__stdcall*)(void*, void*, void*, void*, void*);
 	using ManagedCallbacks_InvokeDelegate = void(__stdcall*)(FGCHandleIntPtr);
