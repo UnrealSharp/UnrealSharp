@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.CodeAnalysis;
 using UnrealSharp.Core;
 using UnrealSharp.Core.Marshallers;
 
@@ -9,7 +10,7 @@ namespace UnrealSharp.Editor;
 [StructLayout(LayoutKind.Sequential)]
 public unsafe struct FManagedUnrealSharpEditorCallbacks()
 {
-    public delegate* unmanaged<IntPtr, UnmanagedArray*, NativeBool> RecompileDirtyProjects = &ManagedUnrealSharpEditorCallbacks.RecompileDirtyProjects;
+    public delegate* unmanaged<IntPtr, UnmanagedArray*, NativeBool, NativeBool*, NativeBool> RecompileDirtyProjects = &ManagedUnrealSharpEditorCallbacks.RecompileDirtyProjects;
     
     public delegate* unmanaged<char*, char*, IntPtr, void> RecompileChangedFile = &ManagedUnrealSharpEditorCallbacks.RecompileChangedFile;
     public delegate* unmanaged<char*, char*, void> RemoveSourceFile = &ManagedUnrealSharpEditorCallbacks.RemoveSourceFile;
@@ -20,12 +21,54 @@ public unsafe struct FManagedUnrealSharpEditorCallbacks()
     
     public delegate* unmanaged<char*, IntPtr, void> LoadSolution = &ManagedUnrealSharpEditorCallbacks.LoadSolution;
     public delegate* unmanaged<char*, IntPtr, void> LoadProject = &ManagedUnrealSharpEditorCallbacks.LoadProject;
+
+    public delegate* unmanaged<char*, char*, IntPtr, int*, int*, IntPtr, NativeBool> FindClassSource = &ManagedUnrealSharpEditorCallbacks.FindClassSource;
 }
 
 public static class ManagedUnrealSharpEditorCallbacks
 {
     [UnmanagedCallersOnly]
-    public static unsafe NativeBool RecompileDirtyProjects(IntPtr exceptionBuffer, UnmanagedArray* pendingModifiedAssembliesBuffer)
+    public static unsafe NativeBool FindClassSource(char* assemblyName, char* typeName, IntPtr filePathBuffer,
+        int* line, int* column, IntPtr exceptionBuffer)
+    {
+        try
+        {
+            string assembly = new(assemblyName);
+            string name = new(typeName);
+            Compilation? compilation = SolutionManager.GetCompilationByAssemblyName(assembly);
+            if (compilation is null)
+            {
+                throw new InvalidOperationException($"The C# solution has not loaded source for assembly '{assembly}'. Wait for solution loading to finish and try again.");
+            }
+
+            Location? location = SourceCodeNavigation.FindClassDeclaration(compilation, name);
+            if (location is null)
+            {
+                throw new InvalidOperationException($"Could not find the source declaration of '{name}' in '{assembly}'.");
+            }
+
+            FileLinePositionSpan span = location.GetLineSpan();
+            string path = Path.GetFullPath(span.Path);
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException($"C# source file not found: {path}");
+            }
+
+            StringMarshaller.ToNative(filePathBuffer, 0, path);
+            *line = span.StartLinePosition.Line + 1;
+            *column = span.StartLinePosition.Character + 1;
+            return NativeBool.True;
+        }
+        catch (Exception exception)
+        {
+            StringMarshaller.ToNative(exceptionBuffer, 0, exception.Message);
+            return NativeBool.False;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    public static unsafe NativeBool RecompileDirtyProjects(IntPtr exceptionBuffer, UnmanagedArray* pendingModifiedAssembliesBuffer,
+        NativeBool allowFullReload, NativeBool* outPatchedInPlace)
     {
         try
         {
@@ -37,7 +80,9 @@ public static class ManagedUnrealSharpEditorCallbacks
 
             List<string> modifiedAssemblyNames = pendingModifiedAssembliesBuffer->ToListWithMarshaller(StringMarshaller.FromNative);
             
-            IncrementalCompilationManager.RecompileDirtyProjects(modifiedAssemblyNames);
+            bool fullReloadAllowed = allowFullReload.ToManagedBool();
+            bool patchedInPlace = IncrementalCompilationManager.RecompileDirtyProjects(modifiedAssemblyNames, fullReloadAllowed);
+            *outPatchedInPlace = patchedInPlace.ToNativeBool();
         }
         catch (InvalidOperationException exception)
         {
@@ -130,7 +175,7 @@ public static class ManagedUnrealSharpEditorCallbacks
         {
             string projectNameStr = new string(projectName);
             string filePathStr = new string(filePath);
-            IncrementalCompilationManager.RecompileChangedFile(projectNameStr, filePathStr);
+            IncrementalCompilationManager.MarkSourceFileDirty(projectNameStr, filePathStr);
         }
         catch (Exception exception)
         {
@@ -143,6 +188,6 @@ public static class ManagedUnrealSharpEditorCallbacks
     {
         string projectNameStr = new string(projectName);
         string filePathStr = new string(filePath);
-        IncrementalCompilationManager.RemoveSourceFile(projectNameStr, filePathStr);
+        IncrementalCompilationManager.MarkSourceFileDirty(projectNameStr, filePathStr);
     }
 }

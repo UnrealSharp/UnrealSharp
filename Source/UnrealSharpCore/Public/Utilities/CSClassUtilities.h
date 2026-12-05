@@ -25,6 +25,23 @@ public:
 	{
 		return Blueprint->GeneratedClass == NewClass && NewClass->IsChildOf<UDeveloperSettings>();
 	}
+	
+	static bool DeclaresConfigProperty(const UClass* Class)
+	{
+		bool bHasConfigProperty = false;
+		for (TFieldIterator<FProperty> PropertyIt(Class); PropertyIt && IsManagedClass(PropertyIt->GetOwnerClass()); ++PropertyIt)
+		{
+			if (!PropertyIt->HasAnyPropertyFlags(CPF_Config))
+			{
+				continue;
+			}
+
+			bHasConfigProperty = true;
+			break;
+		}
+
+		return bHasConfigProperty;
+	}
 
 	static UCSClass* GetFirstManagedClass(UClass* Class)
 	{

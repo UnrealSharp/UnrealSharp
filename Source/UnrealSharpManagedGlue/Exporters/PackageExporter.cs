@@ -99,7 +99,8 @@ public static class PackageExporter
         else if (IsDelegateType(type))
         {
             UhtFunction delegateFunction = (UhtFunction)type;
-            if (!isManualExport && delegateFunction.ReturnProperty == null && delegateFunction.CanExportParameters())
+            bool hasSupportedReturnValue = delegateFunction.ReturnProperty == null || !delegateFunction.HasAllFlags(EFunctionFlags.MulticastDelegate);
+            if (!isManualExport && hasSupportedReturnValue && delegateFunction.CanExportParameters())
             {
                 exportAction = () => DelegateExporter.ExportDelegate(delegateFunction);
             }

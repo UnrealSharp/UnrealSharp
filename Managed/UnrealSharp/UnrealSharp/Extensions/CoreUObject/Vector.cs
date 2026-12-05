@@ -143,6 +143,59 @@ public partial record struct FVector
         return new FVector(value.X / length, value.Y / length, value.Z / length);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public FVector GetSafeNormal(double tolerance = 1e-8)
+    {
+        double lengthSquared = LengthSquared();
+        if (lengthSquared < tolerance)
+        {
+            return Zero;
+        }
+
+        return this * (1.0 / Math.Sqrt(lengthSquared));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public FVector GetSafeNormal2D(double tolerance = 1e-8)
+    {
+        return new FVector(X, Y, 0).GetSafeNormal(tolerance);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public double Length2D()
+    {
+        return double.Hypot(X, Y);
+    }
+
+    public static double Distance2D(FVector value1, FVector value2)
+    {
+        return double.Hypot(value1.X - value2.X, value1.Y - value2.Y);
+    }
+
+    public static double AngleDegrees(FVector from, FVector to)
+    {
+        return double.RadiansToDegrees(Math.Atan2(Cross(from, to).Length(), Dot(from, to)));
+    }
+
+    public FVector RotateAngleAxis(double degrees, FVector axis)
+    {
+        FQuat rotation = FQuat.CreateFromAxisAngle(axis.GetSafeNormal(), double.DegreesToRadians(degrees));
+        return Transform(this, rotation);
+    }
+
+    public static FVector CubicInterp(FVector p0, FVector t0, FVector p1, FVector t1, double alpha)
+    {
+        double a2 = alpha * alpha;
+        double a3 = a2 * alpha;
+        return (2 * a3 - 3 * a2 + 1) * p0 + (a3 - 2 * a2 + alpha) * t0 + (a3 - a2) * t1 + (3 * a2 - 2 * a3) * p1;
+    }
+
+    public static FVector CubicInterpDerivative(FVector p0, FVector t0, FVector p1, FVector t1, double alpha)
+    {
+        double a2 = alpha * alpha;
+        return (6 * a2 - 6 * alpha) * p0 + (3 * a2 - 4 * alpha + 1) * t0 + (3 * a2 - 2 * alpha) * t1 + (6 * alpha - 6 * a2) * p1;
+    }
+
     /// <summary>
     /// Computes the cross product of two vectors.
     /// </summary>

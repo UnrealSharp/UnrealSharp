@@ -619,7 +619,7 @@ public class FunctionExporter
         attributeBuilder.Finish();
         builder.AppendLine(attributeBuilder.ToString());
         
-        builder.AppendLine($"public delegate void {delegateName}({exporter.ParamStringApiWithDefaults});");
+        builder.AppendLine($"public delegate {exporter.GetReturnManagedType()} {delegateName}({exporter.ParamStringApiWithDefaults});");
         builder.AppendLine();
         
         return exporter;
@@ -631,7 +631,7 @@ public class FunctionExporter
         builder.AppendLine();
         
         builder.AppendLine($"protected override {delegateName} GetInvoker() => Invoker;");
-        builder.AppendLine($"protected void Invoker({exporter.ParamStringApiWithDefaults})");
+        builder.AppendLine($"protected {exporter.GetReturnManagedType()} Invoker({exporter.ParamStringApiWithDefaults})");
         
         builder.OpenBrace();
         exporter.ExportInvoke(builder);
@@ -645,9 +645,16 @@ public class FunctionExporter
 
         string signatureParams = exporter.Function.HasParameters ? ", " + exporter.ParamStringApiWithDefaults : string.Empty;
         string invokeArgs = exporter.Function.HasParameters ? exporter.ParamsStringCall : string.Empty;
-        builder.AppendLine($"public static void Invoke(this T{delegateName} del{signatureParams}) => del.InnerDelegate.Invoke({invokeArgs});");
+        builder.AppendLine($"public static {exporter.GetReturnManagedType()} Invoke(this T{delegateName} del{signatureParams}) => del.InnerDelegate.Invoke({invokeArgs});");
 
         builder.CloseBrace();
+    }
+
+    private string GetReturnManagedType()
+    {
+        return ReturnValueTranslator != null
+            ? ReturnValueTranslator.GetManagedType(Function.ReturnProperty!)
+            : "void";
     }
 
     
@@ -961,7 +968,7 @@ public class FunctionExporter
             {
                 string genericTypes = string.Join(", ", CustomStructParamTypes);
                 builder.AppendLine($"IntPtr Specialization = {Function.SourceName}_GetSpecialization<{genericTypes}>();");
-                builder.AppendStackAllocFunction($"{Function.SourceName}_ParamsSize<{genericTypes}>()",
+                builder.AppendStackAllocFunction($"{ExporterCallbacks.Bind_UFunction}.CallGetNativeFunctionParamsSize(Specialization)",
                     "Specialization");
             }
             else
@@ -1272,13 +1279,7 @@ public class FunctionExporter
         {
             return name;
         }
-        
-        int precedingCustomStructParams = parameter.GetPrecedingCustomStructParams();
-        if (precedingCustomStructParams > 0)
-        {
-            return name + $"<{string.Join(", ", CustomStructParamTypes.GetRange(0, precedingCustomStructParams))}>()";
-        }
-        
-        return name;
+
+        return $"CallGetPropertyOffsetFromName(Specialization, \"{parameter.EngineName}\")";
     }
 }

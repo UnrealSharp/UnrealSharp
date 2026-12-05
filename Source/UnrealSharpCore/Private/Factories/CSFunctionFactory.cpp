@@ -5,6 +5,7 @@
 #include "Utilities/CSMetaDataUtils.h"
 #include "Functions/CSFunction_Params.h"
 #include "UnrealSharpUtils.h"
+#include "UObject/UObjectHash.h"
 
 FProperty* FCSFunctionFactory::CreateParameter(UFunction* Function, const FCSPropertyReflectionData& PropertyReflectionData)
 {
@@ -155,18 +156,18 @@ void FCSFunctionFactory::GetOverriddenFunctions(const UClass* Outer, const TShar
 
 void FCSFunctionFactory::GenerateVirtualFunctions(UClass* Outer, const TSharedPtr<const FCSClassReflectionData>& ClassReflectionData)
 {
-	if (!ClassReflectionData->Overrides.Num())
+	if (ClassReflectionData->Overrides.Num())
 	{
-		return;
+		TArray<UFunction*> VirtualFunctions;
+		GetOverriddenFunctions(Outer, ClassReflectionData, VirtualFunctions);
+
+		for (UFunction* VirtualFunction : VirtualFunctions)
+		{
+			CreateOverriddenFunction(Outer, VirtualFunction);
+		}
 	}
-	
-	TArray<UFunction*> VirtualFunctions;
-	GetOverriddenFunctions(Outer, ClassReflectionData, VirtualFunctions);
-	
-	for (UFunction* VirtualFunction : VirtualFunctions)
-	{
-		CreateOverriddenFunction(Outer, VirtualFunction);
-	}
+
+	Outer->ClearFunctionMapsCaches();
 }
 
 void FCSFunctionFactory::GenerateFunctions(UClass* Outer, const TArray<FCSFunctionReflectionData>& FunctionsReflectionData)
