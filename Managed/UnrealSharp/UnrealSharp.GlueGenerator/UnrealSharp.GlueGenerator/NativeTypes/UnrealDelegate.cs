@@ -2,6 +2,7 @@
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Newtonsoft.Json;
+using UnrealSharp.GlueGenerator.Exceptions;
 using UnrealSharp.GlueGenerator.NativeTypes.Properties;
 
 namespace UnrealSharp.GlueGenerator.NativeTypes;
@@ -58,6 +59,12 @@ public record UnrealDelegate : UnrealType
 
         if (delegateType == DelegateType.MulticastDelegate)
         {
+            if (_delegateSignature.ReturnType is not VoidProperty)
+            {
+                throw new ParseReflectionException(
+                    $"Multicast delegate '{_managedDelegateName}' cannot have a return value. Use [USingleDelegate] instead");
+            }
+
             _delegateSignature.FunctionFlags |= EFunctionFlags.MulticastDelegate;
         }
     }
@@ -112,32 +119,29 @@ public record UnrealDelegate : UnrealType
         builder.CloseBrace();
         builder.AppendLine();
 
-        AppendExtensionsClass(builder, args, parameters);
+        AppendExtensionsClass(builder, baseTypeName, args, parameters);
     }
 
     void AppendInvoker(GeneratorStringBuilder builder, string args)
     {
-        if (_delegateSignature.HasAnyProperties)
-        {
-            _delegateSignature.ExportBackingVariables(builder);
-        }
+        _delegateSignature.ExportBackingVariables(builder);
 
         builder.AppendLine($"protected override {_managedDelegateName} GetInvoker() => Invoker;");
 
-        builder.AppendLine($"private void Invoker({args})");
+        builder.AppendLine($"private {_delegateSignature.ReturnType.ManagedTypeWithNullability} Invoker({args})");
         builder.OpenBrace();
         _delegateSignature.ExportCallToNative(builder,
             (paramsbuffer, returnBuffer) => { builder.AppendLine($"ProcessDelegate({paramsbuffer});"); });
         builder.CloseBrace();
     }
 
-    void AppendExtensionsClass(GeneratorStringBuilder builder, string args, string parameters)
+    void AppendExtensionsClass(GeneratorStringBuilder builder, string baseTypeName, string args, string parameters)
     {
         string extensionsClassName = $"{_delegateSignature.FieldName.SourceName}Extensions";
         builder.AppendLine($"public static class {extensionsClassName}");
         builder.OpenBrace();
         builder.AppendLine(
-            $"public static void Invoke(this TMulticastDelegate<{_managedDelegateName}> del{(args.Length > 0 ? ", " : string.Empty)}{args})");
+            $"public static {_delegateSignature.ReturnType.ManagedTypeWithNullability} Invoke(this T{baseTypeName}<{_managedDelegateName}> del{(args.Length > 0 ? ", " : string.Empty)}{args})");
         builder.Append($" => del.InnerDelegate.Invoke({parameters});");
         builder.CloseBrace();
     }
