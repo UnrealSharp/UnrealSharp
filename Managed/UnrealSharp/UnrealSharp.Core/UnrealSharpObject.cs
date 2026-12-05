@@ -9,7 +9,7 @@ namespace UnrealSharp.Core;
 /// </summary>
 public class UnrealSharpObject : IDisposable
 {
-    internal static unsafe IntPtr Create(Type typeToCreate, IntPtr nativeObjectPtr)
+    internal static unsafe IntPtr Create(Type typeToCreate, IntPtr nativeObjectPtr, IntPtr constructionTarget)
     {
         const BindingFlags bindingFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         ConstructorInfo? foundDefaultCtor = typeToCreate.GetConstructor(bindingFlags, Type.EmptyTypes);
@@ -23,10 +23,11 @@ public class UnrealSharpObject : IDisposable
         delegate*<object, void> foundConstructor = (delegate*<object, void>) foundDefaultCtor.MethodHandle.GetFunctionPointer();
             
         UnrealSharpObject createdObject = (UnrealSharpObject) RuntimeHelpers.GetUninitializedObject(typeToCreate);
-        createdObject.NativeObject = nativeObjectPtr;
-            
+        createdObject.NativeObject = constructionTarget;
+
         foundConstructor(createdObject);
-            
+        createdObject.NativeObject = nativeObjectPtr;
+
         return GCHandle.ToIntPtr(GCHandleUtilities.AllocateStrongPointer(createdObject, typeToCreate.Assembly));
     }
     
