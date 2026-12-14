@@ -55,7 +55,7 @@ public static class DelegateExporter
         
         builder.AppendLine($"{delegateName}_NativeFunction = {ExporterCallbacks.Bind_CoreUObject}.CallGetNativeDelegate(\"{moduleName}\", {outerName}, \"{function.EngineName}\");");
         
-        if (function.HasParameters)
+        if (function.HasParametersOrReturnValue())
         {
             builder.AppendLine($"{delegateName}_ParamsSize = {ExporterCallbacks.Bind_UFunction}.CallGetNativeFunctionParamsSize({delegateName}_NativeFunction);");
         }

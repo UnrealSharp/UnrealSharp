@@ -71,7 +71,7 @@ public:
 	void RegisterManagedType(TCHAR* InFieldName, const TCHAR* InNamespace, ECSFieldType FieldType, uint8* TypeGCHandle, TCHAR* ReflectionJsonString);
 
 	TSharedPtr<FGCHandle> CreateManagedObjectFromNative(const UObject* Object);
-	TSharedPtr<FGCHandle> CreateManagedObjectFromNative(const UObject* Object, const TSharedPtr<FGCHandle>& TypeGCHandle);
+	TSharedPtr<FGCHandle> CreateManagedObjectFromNative(const UObject* Object, const TSharedPtr<FGCHandle>& TypeGCHandle, UObject* ConstructionTarget = nullptr);
 	TSharedPtr<FGCHandle> GetOrCreateManagedInterface(UObject* Object, UClass* InterfaceClass);
 
 	TSharedPtr<const FGCHandle> GetAssemblyHandle() const { return AssemblyHandle; }

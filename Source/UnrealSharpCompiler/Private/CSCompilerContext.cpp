@@ -239,8 +239,6 @@ void FCSCompilerContext::TryInitializeAsDeveloperSettings(const UClass* Class) c
 	                                Settings->GetSectionText(),
 	                                Settings->GetSectionDescription(),
 	                                Settings);
-
-	Settings->LoadConfig();
 }
 
 void FCSCompilerContext::TryDeinitializeAsDeveloperSettings(UObject* Settings) const

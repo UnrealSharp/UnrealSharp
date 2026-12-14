@@ -49,7 +49,17 @@ public partial record struct FGameplayTag
     {
         return TagName == tagToCheck.TagName;
     }
-    
+
+    /// <summary>
+    /// Check if this tag matches TagToCheck, expanding this tag's parents ("A.1".MatchesTag("A") is true)
+    /// </summary>
+    /// <param name="tagToCheck">The tag to check against</param>
+    /// <returns>True if this tag is TagToCheck or one of its children</returns>
+    public bool MatchesTag(FGameplayTag tagToCheck)
+    {
+        return GameplayTagLibrary.MatchesTag(this, tagToCheck, false);
+    }
+
     /// <summary>
     /// Is tag valid?
     /// </summary>

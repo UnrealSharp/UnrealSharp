@@ -7,7 +7,7 @@ namespace UnrealSharp.Core;
 public static class UnmanagedCallbacks
 {
     [UnmanagedCallersOnly]
-    public static unsafe IntPtr CreateNewManagedObject(IntPtr nativeObject, IntPtr typeHandlePtr, char** error)
+    public static unsafe IntPtr CreateNewManagedObject(IntPtr nativeObject, IntPtr constructionTarget, IntPtr typeHandlePtr, char** error)
     {
         try
         {
@@ -23,7 +23,7 @@ public static class UnmanagedCallbacks
                 throw new InvalidOperationException("The provided type handle does not point to a valid type.");
             }
 
-            return UnrealSharpObject.Create(type, nativeObject);
+            return UnrealSharpObject.Create(type, nativeObject, constructionTarget);
         }
         catch (Exception ex)
         {

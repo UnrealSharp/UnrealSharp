@@ -5,7 +5,7 @@ namespace UnrealSharp.Core;
 [StructLayout(LayoutKind.Sequential)]
 public unsafe struct ManagedCallbacks
 {   
-    public delegate* unmanaged<IntPtr, IntPtr, char**, IntPtr> CreateManagedObject;
+    public delegate* unmanaged<IntPtr, IntPtr, IntPtr, char**, IntPtr> CreateManagedObject;
     public delegate* unmanaged<IntPtr, IntPtr, IntPtr> CreateNewManagedObjectWrapper;
     
     public delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, int> InvokeManagedMethod;
