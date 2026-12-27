@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
+using System.Text;
 using UnrealSharp.Core;
 using UnrealSharp.Core.Interop;
 using UnrealSharp.Core.Marshallers;
@@ -67,17 +68,12 @@ public unsafe struct FPersistentObjectPtr : IEquatable<FPersistentObjectPtr>
 
     public override bool Equals(object? obj)
     {
-        if (obj is not FPersistentObjectPtr other)
-        {
-            return false;
-        }
-
-        return GetNativePointer() == other.GetNativePointer();
+        return obj is FPersistentObjectPtr other && Equals(other);
     }
 
     public bool Equals(FPersistentObjectPtr other)
     {
-        return Equals((object)other);
+        return PathEquals(Path, other.Path);
     }
 
     public override int GetHashCode()
@@ -138,6 +134,21 @@ public unsafe struct FPersistentObjectPtr : IEquatable<FPersistentObjectPtr>
             IntPtr handle = Bind_FSoftObjectPtr.CallGet(ref weak, ref assetPath, text, subPath.Length);
             return GCHandleUtilities.GetObjectFromHandlePtr<UObject>(handle);
         }
+    }
+
+    private static bool PathEquals(FSoftObjectPath left, FSoftObjectPath right)
+    {
+        FTopLevelAssetPath leftAsset = left.AssetPathValue;
+        FTopLevelAssetPath rightAsset = right.AssetPathValue;
+
+        if (leftAsset.PackageName.CompareTo(rightAsset.PackageName) != 0 || leftAsset.AssetName.CompareTo(rightAsset.AssetName) != 0)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> leftSubPath = left.SubPathValue.Bytes;
+        ReadOnlySpan<byte> rightSubPath = right.SubPathValue.Bytes;
+        return leftSubPath.SequenceEqual(rightSubPath) || Ascii.EqualsIgnoreCase(leftSubPath, rightSubPath);
     }
 
     private static int GetPathHash(FSoftObjectPath path)

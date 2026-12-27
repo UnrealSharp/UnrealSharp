@@ -15,7 +15,7 @@ namespace UnrealSharp;
 /// Holds a soft reference to a class. Useful for holding a reference to a class that may be unloaded.
 /// </summary>
 /// <typeparam name="T"> The type of the object. </typeparam>
-public struct TSoftClassPtr<T> where T : UObject
+public struct TSoftClassPtr<T> : IEquatable<TSoftClassPtr<T>> where T : UObject
 {
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     internal FPersistentObjectPtr SoftObjectPtr;
@@ -132,10 +132,10 @@ public struct TSoftClassPtr<T> where T : UObject
 
     public override bool Equals(object? obj)
     {
-        return obj is TSoftObjectPtr<T> other && SoftObjectPtr.Equals(other.SoftObjectPtr);
+        return obj is TSoftClassPtr<T> other && SoftObjectPtr.Equals(other.SoftObjectPtr);
     }
 
-    public bool Equals(TSoftObjectPtr<T> other)
+    public bool Equals(TSoftClassPtr<T> other)
     {
         return SoftObjectPtr.Equals(other.SoftObjectPtr);
     }
