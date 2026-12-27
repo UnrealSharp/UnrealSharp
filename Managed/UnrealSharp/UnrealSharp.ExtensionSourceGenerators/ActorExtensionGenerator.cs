@@ -24,7 +24,7 @@ public record ActorExtensionGenerator : ExtensionGenerator
         stringBuilder.AppendLine("     /// <param name=\"instigator\">The actor that caused the actor to be spawned.</param>");
         stringBuilder.AppendLine("     /// <param name=\"owner\">The actor that owns the spawned actor.</param>");
         stringBuilder.AppendLine("     /// <returns>The spawned actor.</returns>");
-        stringBuilder.AppendLine($"     public static {fullTypeName} Spawn(TSubclassOf<{fullTypeName}> actorClass = default, FTransform spawnTransform = default, UnrealSharp.Engine.ESpawnActorCollisionHandlingMethod spawnMethod = ESpawnActorCollisionHandlingMethod.Undefined, APawn? instigator = null, AActor? owner = null)");
+        stringBuilder.AppendLine($"     public static {fullTypeName} Spawn(TSubclassOf<{fullTypeName}> actorClass = default, FTransform? spawnTransform = null, UnrealSharp.Engine.ESpawnActorCollisionHandlingMethod spawnMethod = ESpawnActorCollisionHandlingMethod.Undefined, APawn? instigator = null, AActor? owner = null)");
         stringBuilder.AppendLine("     {");
         stringBuilder.AppendLine($"         return SpawnActor<{fullTypeName}>(actorClass, spawnTransform, spawnMethod, instigator, owner);");
         stringBuilder.AppendLine("     }");

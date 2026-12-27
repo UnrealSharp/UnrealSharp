@@ -374,19 +374,24 @@ public partial class UObject
     /// <summary>
     /// Spawns an actor of the specified type.
     /// </summary>
-    /// <param name="actorType"> The type of the actor to spawn. </param>
-    /// <param name="spawnTransform"> The transform to spawn the actor at. </param>
+    /// <param name="actorType"> The type of the actor to spawn. Uses T if not set. </param>
+    /// <param name="spawnTransform"> The transform to spawn the actor at. Uses the identity transform if not set. </param>
     /// <param name="spawnMethod"> The method to use when spawning the actor. </param>
     /// <param name="instigator"> The instigator of the actor. </param>
     /// <param name="owner"> The owner of the actor. </param>
     /// <typeparam name="T"> The type of the actor to spawn. </typeparam>
     /// <returns> The spawned actor. </returns>
     public static T SpawnActor<T>(TSubclassOf<T> actorType = default,
-        FTransform spawnTransform = default,
+        FTransform? spawnTransform = null,
         ESpawnActorCollisionHandlingMethod spawnMethod = ESpawnActorCollisionHandlingMethod.Undefined,
         APawn? instigator = null,
         AActor? owner = null) where T : AActor
     {
+        if (actorType.NativeClass == IntPtr.Zero)
+        {
+            actorType = new TSubclassOf<T>(typeof(T));
+        }
+
         FCSSpawnActorParameters actorSpawnParameters = new FCSSpawnActorParameters
         {
             Instigator = instigator,
@@ -394,7 +399,7 @@ public partial class UObject
             SpawnMethod = spawnMethod,
         };
 
-        return SpawnActor(spawnTransform, actorType, actorSpawnParameters);
+        return SpawnActor(spawnTransform ?? FTransform.Identity, actorType, actorSpawnParameters);
     }
 
     /// <summary>
