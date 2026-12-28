@@ -89,6 +89,10 @@
                 "HasDestructor": false
             },
             {
+                "Name": "FDrawToRenderTargetContext",
+                "HasDestructor": false
+            },
+            {
                 "Name": "FPaintContext",
                 "HasDestructor": false
             },
