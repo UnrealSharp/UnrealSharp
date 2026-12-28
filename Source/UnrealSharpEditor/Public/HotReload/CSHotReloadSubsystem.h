@@ -110,6 +110,7 @@ private:
 
 	EHotReloadStatus CurrentHotReloadStatus = EHotReloadStatus::Inactive;
 	bool bIsHotReloadPaused = false;
+	bool bHasUntriedChanges = false;
 
 	TArray<FString> WatchingDirectories;
 
