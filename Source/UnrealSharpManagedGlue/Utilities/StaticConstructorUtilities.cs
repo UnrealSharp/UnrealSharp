@@ -126,6 +126,8 @@ public static class StaticConstructorUtilities
             {
                 List<string> customStructParams = function.GetCustomStructParams();
                 List<string> initializerElements = customStructParams.ConvertAll(param => $"CallGetNativePropertyFromName({nativeFunctionName}, \"{param}\")");
+                // Native traversal can continue through ordinary/return parameters after the last wildcard.
+                initializerElements.Add("IntPtr.Zero");
                 generatorStringBuilder.AppendLine($"{functionName}_CustomStructureNativeProperties = new IntPtr[]{{{string.Join(", ", initializerElements)}}};");
             }
         }
