@@ -56,7 +56,7 @@ public class BuildUserGlue : BuildCommand
 
         if (addReferences)
         {
-            AddUserProjectReferences(command);
+            AddUserProjectReferences(command, Target);
         }
     }
 
@@ -186,7 +186,7 @@ public class BuildUserGlue : BuildCommand
         CommandUtilities.RunCommand(nameof(BuildEmitLoadOrder), buildCommand, ActionArgs);
     }
 
-    private static void AddUserProjectReferences(BuildCommand command)
+    private static void AddUserProjectReferences(BuildCommand command, ManagedBuildTarget target)
     {
         string GlueFileName = AssemblyUtilities.MakeLoadOrderFileName(LoadOrderUtilities.GlueLoadOrderName);
         string GlueSource = PathUtilities.BuildOutputPath(command.GetProjectRootFolder());
@@ -202,7 +202,7 @@ public class BuildUserGlue : BuildCommand
             .Select(name => Path.Combine(GlueSource, name + ".dll"))
             .Where(File.Exists);
 
-        IEnumerable<FileInfo> ManagedProjects = command.GetManagedProjectFiles()
+        IEnumerable<FileInfo> ManagedProjects = command.GetModuleProjects(target)
             .Where(file => !file.Name.Contains("RuntimeGlue", StringComparison.OrdinalIgnoreCase));
 
         foreach (FileInfo Project in ManagedProjects)

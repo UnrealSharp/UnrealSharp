@@ -125,6 +125,13 @@ public static class ProjectUtilities
     {
         return GetUnrealSharpProjectFiles(buildCommand, buildCommand.GetScriptDirectoryName(), target);
     }
+
+    internal static IEnumerable<FileInfo> GetModuleProjects(this BuildCommand command, ManagedBuildTarget target)
+    {
+        string PackageProjectPath = PackageProjectUtilities.GetPath(command);
+        return command.GetManagedProjectFiles(target)
+            .Where(project => !project.FullName.Equals(PackageProjectPath, StringComparison.OrdinalIgnoreCase));
+    }
     
     private static IEnumerable<FileInfo> GetManagedProjectsInDirectory(DirectoryInfo folder)
     {
