@@ -7,8 +7,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <EnableDynamicLoading>true</EnableDynamicLoading>
-	    <NoWarn>$(NoWarn);1570;0649;0169;0108;0109</NoWarn>
+        <EnableDynamicLoading Condition="'$(UETargetType)' == 'Editor'">true</EnableDynamicLoading>
+        <NoWarn>$(NoWarn);1570;0649;0169;0108;0109</NoWarn>
     </PropertyGroup>
     
     <ItemGroup>
@@ -21,7 +21,7 @@
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
         </ProjectReference>
         
-        <PackageReference Include="Microsoft.Build.Locator" />
+        <PackageReference Include="Microsoft.Build.Locator" Condition="'$(UETargetType)' == 'Editor'" />
         <Compile Include="../../Shared/ModuleIdentity.cs" />
     </ItemGroup>
 
