@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
-    <OutputPath Condition="'$(UseDefaultOutputPath)' != 'true'">$(SolutionDir)..\..\Binaries\Managed\</OutputPath>
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+    <OutputPath Condition="'$(UseDefaultOutputPath)' != 'true'">$(MSBuildThisFileDirectory)..\Binaries\Managed\</OutputPath>
   </PropertyGroup>
 </Project>
