@@ -16,7 +16,7 @@ internal unsafe struct FCSInitializationResult
 
 internal static class Main
 {
-    [UnmanagedCallersOnly]
+    [UnmanagedCallersOnly(EntryPoint = nameof(InitializeUnrealSharp))]
     private static unsafe void InitializeUnrealSharp(
         byte* workingDirectoryUtf8,
         PluginsCallbacks* pluginCallbacks,

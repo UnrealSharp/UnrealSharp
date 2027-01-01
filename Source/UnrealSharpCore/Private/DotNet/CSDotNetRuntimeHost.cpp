@@ -22,6 +22,26 @@ FCSDotNetRuntimeHost::~FCSDotNetRuntimeHost()
 FInitializeUnrealSharp FCSDotNetRuntimeHost::ResolveEntryPoint(const FString& WorkingDirectory)
 {
 	const FString EntryPointFunctionName = TEXT("InitializeUnrealSharp");
+#if !WITH_EDITOR
+	const FString NativePath = WorkingDirectory / (FString(TEXT("UnrealSharp.Game.")) + FPlatformProcess::GetModuleExtension());
+	if (FPaths::FileExists(NativePath))
+	{
+		// Native AOT libraries must remain loaded for the lifetime of the process.
+		void* NativeGameLibrary = FPlatformProcess::GetDllHandle(*NativePath);
+		if (!NativeGameLibrary)
+		{
+			UE_LOGFMT(LogUnrealSharp, Fatal, "Failed to load Native AOT game library '{0}'", NativePath);
+		}
+
+		auto Initialize = reinterpret_cast<FInitializeUnrealSharp>(FPlatformProcess::GetDllExport(NativeGameLibrary, *EntryPointFunctionName));
+		if (!Initialize)
+		{
+			UE_LOGFMT(LogUnrealSharp, Fatal, "Missing export '{0}' in '{1}'", EntryPointFunctionName, NativePath);
+		}
+		UE_LOGFMT(LogUnrealSharp, Display, "Loaded Native AOT game library '{0}'", NativePath);
+		return Initialize;
+	}
+#endif
 
 	const FString UnrealSharpLibraryAssembly = InstallationUtilities::IsUnrealSharpInstalled()
 		? WorkingDirectory / TEXT("UnrealSharp.Host.dll")
