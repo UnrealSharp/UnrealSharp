@@ -10,7 +10,8 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <TargetFramework>net8.0</TargetFramework>
+        <!-- Installed builds may omit UE5Rules.csproj; retain the engine's SDK target. -->
+        <TargetFramework Condition="'$(TargetFramework)' == ''">net8.0</TargetFramework>
         <TargetFramework Condition="$(UE5Rules_DefineConstants.Contains('UE_5_8_OR_LATER'))">net10.0</TargetFramework>
     </PropertyGroup>
     
