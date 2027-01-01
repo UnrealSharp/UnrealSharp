@@ -5,6 +5,7 @@ using EpicGames.Core;
 using EpicGames.UHT.Types;
 using UnrealSharpManagedGlue.Model;
 using UnrealSharpManagedGlue.PropertyTranslators;
+using UnrealSharpManagedGlue.SourceGeneration;
 using UnrealSharpManagedGlue.Utilities;
 
 namespace UnrealSharpManagedGlue.Exporters;
@@ -30,6 +31,7 @@ public static class PackageExporter
         string packageName = package.GetModuleShortName();
         string generatedPath = package.GetPackageOutputDirectory();
         bool generatedGlueFolderExists = Directory.Exists(generatedPath);
+        var registrations = new SortedSet<string>(StringComparer.Ordinal);
 
         int childrenCount = package.Children.Count;
         UhtHeaderFile[] processedHeaders = new UhtHeaderFile[childrenCount];
@@ -45,27 +47,65 @@ public static class PackageExporter
                 continue;
             }
             bool hasChanged = !generatedGlueFolderExists || PackageHeadersTracker.HasHeaderFileChanged(packageName, child.HeaderFile);
-            Action<UhtType> processAction = hasChanged ? ExportType : FileExporter.AddUnchangedType;
-
-            processAction(child);
+            ProcessType(child);
 
             foreach (UhtType type in child.Children)
             {
-                processAction(type);
+                ProcessType(type);
             }
-            
+
+            void ProcessType(UhtType type)
+            {
+                Action? export = GetExporter(type);
+                if (export == null)
+                {
+                    return;
+                }
+                registrations.Add(type is UhtFunction function
+                    ? DelegateBasePropertyTranslator.GetDelegateName(function) : type.GetStructName());
+                if (hasChanged)
+                {
+                    TaskManager.StartTask(_ => export());
+                }
+                else
+                {
+                    FileExporter.AddUnchangedType(type);
+                }
+            }
         }
-        
+
+        if (registrations.Count > 0)
+        {
+            using GeneratorStringBuilder builder = new();
+            builder.BeginNamespace(package);
+            builder.AppendLine("internal static partial class NativeBindingRegistration");
+            builder.OpenBrace();
+            builder.AppendLine("#pragma warning disable CA2255");
+            builder.AppendLine("[global::System.Runtime.CompilerServices.ModuleInitializer]");
+            builder.AppendLine("#pragma warning restore CA2255");
+            builder.AppendLine("internal static void Initialize() => global::UnrealSharp.Core.NativeTypeRegistry.RegisterBindings(Register);");
+            builder.AppendLine("private static void Register()");
+            builder.OpenBrace();
+            foreach (string name in registrations)
+            {
+                builder.AppendLine($"Register_{name}();");
+            }
+            builder.CloseBrace();
+            builder.CloseBrace();
+            builder.EndNamespace();
+            FileExporter.SaveGlueToDisk(package, generatedPath, "NativeBindingRegistration", builder.ToString());
+        }
+
         PackageHeadersTracker.RecordPackageHeadersWriteTime(packageName, processedHeaders);
     }
 
-    private static void ExportType(UhtType type)
+    private static Action? GetExporter(UhtType type)
     {
         SpecialStructInfo specialStructs = PropertyTranslatorManager.SpecialTypeInfo.Structs;
 
         if (type.CanSkipType() || specialStructs.SkippedTypes.Contains(type.SourceName))
         {
-            return;
+            return null;
         }
 
         bool isManualExport = specialStructs.BlittableTypes.ContainsKey(type.SourceName);
@@ -92,7 +132,7 @@ public static class PackageExporter
         {
             if (isManualExport)
             {
-                return;
+                return null;
             }
             
             exportAction = () => EnumExporter.ExportEnum(enumObj);
@@ -112,10 +152,7 @@ public static class PackageExporter
             }
         }
 
-        if (exportAction != null)
-        {
-            TaskManager.StartTask(_ => exportAction());
-        }
+        return exportAction;
     }
 
     private static bool CanExportReflectedRootInterface(SpecialStructInfo specialStructs)

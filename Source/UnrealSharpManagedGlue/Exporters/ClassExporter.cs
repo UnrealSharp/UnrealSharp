@@ -86,7 +86,7 @@ public static class ClassExporter
 
         stringBuilder.CloseBrace();
 
-        stringBuilder.EndGlueFile(classObj);
+        stringBuilder.EndGlueFile(classObj.GetStructName(), overrides: isManualExport ? null : exportedOverrides);
 
         ExportExtensionMethods(stringBuilder, classObj.Package, classObj, exportedExtensionMethods);
         AutocastExporter.ExportAutocast(stringBuilder, autocastFunctions);

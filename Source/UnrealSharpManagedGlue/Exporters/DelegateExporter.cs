@@ -43,7 +43,7 @@ public static class DelegateExporter
         
         FunctionExporter.ExportDelegateExtensions(stringBuilder, functionExporter, superClass);
 
-        stringBuilder.EndGlueFile(function);
+        stringBuilder.EndGlueFile(delegateName, delegateWrapper: wrapperName);
         FileExporter.SaveGlueToDisk(function.Package, function.Package.GetPackageOutputDirectory(), delegateName, stringBuilder.ToString());
     }
 
