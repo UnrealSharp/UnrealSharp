@@ -64,6 +64,9 @@ public class Plugin
         Assembly = new WeakReference(assembly);
         
         RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+#if !WITH_EDITOR
+        PluginLoader.RegisterTypesAndModules(assembly);
+#endif
         
         StartupModule();
         return true;
