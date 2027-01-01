@@ -65,6 +65,11 @@ public static class StringBuilderExtensions
         string registrationMethodName = $"Register_{safeName}";
 
         builder.StartModuleInitializer(registrarClassName, registrationMethodName);
+        foreach (string method in builder.ReflectedMethods)
+        {
+            builder.AppendLine($"[global::System.Diagnostics.CodeAnalysis.DynamicDependency(\"{method}\", typeof({type.FieldName}))]");
+        }
+        builder.ReflectedMethods.Clear();
 
         builder.AppendLine(
             $"public static void {registrationMethodName}() => " +

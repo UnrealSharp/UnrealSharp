@@ -1,10 +1,12 @@
-﻿using System.Text;
+﻿using System.Collections.Generic;
+using System.Text;
 
 namespace UnrealSharp.GlueGenerator;
 
 public class GeneratorStringBuilder
 {
     private readonly StringBuilder _stringBuilder = new(2048);
+    public List<string> ReflectedMethods { get; } = new();
 
     private int _indent;
     private bool _needIndent;

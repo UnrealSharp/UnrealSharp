@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Diagnostics.CodeAnalysis;
 using UnrealSharp.Binds;
 using UnrealSharp.Core;
 
@@ -9,8 +10,9 @@ public static unsafe partial class Bind_FTypeBuilder
 {
     public static delegate* unmanaged<char*, char*, char*, char*, byte, IntPtr, void> RegisterManagedType_Native;
     
-    public static void RegisterManagedType(Type type, string jsonString, byte fieldType)
+    public static void RegisterManagedType([DynamicallyAccessedMembers(NativeTypeRegistry.Constructors)] Type type, string jsonString, byte fieldType)
     {
+        NativeTypeRegistry.Register(type);
         IntPtr handlePtr = GCHandle.ToIntPtr(GCHandleUtilities.AllocateStrongPointer(type, type.Assembly));
         
         fixed (char* nTypeName = type.Name)

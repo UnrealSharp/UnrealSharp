@@ -276,8 +276,10 @@ public abstract record UnrealFunctionBase : UnrealStruct
 
     public void ExportInvokeMethod(GeneratorStringBuilder builder)
     {
+        string invoker = $"Invoke_{FieldName.SourceName}";
+        builder.ReflectedMethods.Add(invoker);
         builder.AppendEditorBrowsableAttribute();
-        builder.AppendLine($"void Invoke_{FieldName.SourceName}(IntPtr buffer, IntPtr returnBuffer)");
+        builder.AppendLine($"void {invoker}(IntPtr buffer, IntPtr returnBuffer)");
 
         if (!HasParamsOrReturnValue)
         {

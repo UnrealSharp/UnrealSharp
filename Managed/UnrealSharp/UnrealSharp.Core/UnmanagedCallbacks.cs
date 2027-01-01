@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using UnrealSharp.Core.Marshallers;
 
@@ -16,14 +17,7 @@ public static class UnmanagedCallbacks
                 throw new ArgumentNullException(nameof(nativeObject));
             }
             
-            Type? type = GCHandleUtilities.GetObjectFromHandlePtr<Type>(typeHandlePtr);
-            
-            if (type == null)
-            {
-                throw new InvalidOperationException("The provided type handle does not point to a valid type.");
-            }
-
-            return UnrealSharpObject.Create(type, nativeObject, constructionTarget);
+            return UnrealSharpObject.Create(typeHandlePtr, nativeObject, constructionTarget);
         }
         catch (Exception ex)
         {
@@ -35,6 +29,7 @@ public static class UnmanagedCallbacks
     }
 
     [UnmanagedCallersOnly]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Interface registration preserves Wrap.")]
     public static IntPtr CreateNewManagedObjectWrapper(IntPtr managedObjectHandle, IntPtr typeHandlePtr)
     {
         try
@@ -44,7 +39,7 @@ public static class UnmanagedCallbacks
                 throw new ArgumentNullException(nameof(managedObjectHandle));
             }
             
-            Type? type = GCHandleUtilities.GetObjectFromHandlePtr<Type>(typeHandlePtr);
+            Type? type = NativeTypeRegistry.FromHandle(typeHandlePtr);
             
             if (type is null)
             {
@@ -80,11 +75,12 @@ public static class UnmanagedCallbacks
     }
     
     [UnmanagedCallersOnly]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Each declaring type's registration preserves its generated Invoke_* methods.")]
     public static unsafe IntPtr GetManagedMethod(IntPtr typeHandlePtr, char* methodName)
     {
         try
         {
-            Type? type = GCHandleUtilities.GetObjectFromHandlePtr<Type>(typeHandlePtr);
+            Type? type = NativeTypeRegistry.FromHandle(typeHandlePtr);
             
             if (type == null)
             {
@@ -92,7 +88,7 @@ public static class UnmanagedCallbacks
             }
             
             string methodNameString = new string(methodName);
-            BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
             Type? currentType = type;
             
             while (currentType != null)
@@ -120,11 +116,12 @@ public static class UnmanagedCallbacks
     }
     
     [UnmanagedCallersOnly]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Struct registration preserves ToNative.")]
     public static void InitializeStruct(IntPtr structHandle, IntPtr buffer)
     {
         try
         {
-            Type? structType = GCHandleUtilities.GetObjectFromHandlePtr<Type>(structHandle);
+            Type? structType = NativeTypeRegistry.FromHandle(structHandle);
             
             if (structType == null)
             {
@@ -166,7 +163,7 @@ public static class UnmanagedCallbacks
                 throw new InvalidOperationException("The provided assembly handle does not point to a valid assembly.");
             }
 
-            Type? foundType = loadedAssembly.GetType(fullTypeNameString);
+            Type? foundType = NativeTypeRegistry.Find(loadedAssembly, fullTypeNameString);
 
             if (foundType == null)
             {
