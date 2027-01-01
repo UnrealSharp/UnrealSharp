@@ -1,0 +1,28 @@
+<Project>
+  <ItemGroup Condition="'$(UEGeneratedGlue)' != ''">
+    <GameGlueProject Include="$([MSBuild]::Unescape('$(UEGeneratedGlue)'))" />
+    <ProjectReference Include="@(GameGlueProject)" OutputItemType="GlueAssembly" />
+  </ItemGroup>
+
+  <Target Name="FilterDisabledUnrealPlugins" BeforeTargets="_GenerateRestoreProjectPathItemsPerFramework;AssignProjectConfiguration"
+          Condition="'$(UEExcludedPluginProjects)' != ''">
+    <ItemGroup>
+      <ExcludedPluginProject Include="$([MSBuild]::Unescape('$(UEExcludedPluginProjects)'))" />
+      <ProjectReference Remove="@(ExcludedPluginProject)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup Condition="'$(InstalledGlueAssemblies)' != ''">
+    <InstalledGlue Include="$([MSBuild]::Unescape('$(InstalledGlueAssemblies)'))" />
+    <GameGlueAssembly Include="@(InstalledGlue->'$(UEProjectDir)/Binaries/Managed/$(TargetFramework)/%(Identity).dll')" />
+    <Reference Include="@(GameGlueAssembly)" />
+  </ItemGroup>
+
+  <!-- The editor can add its DLL references after the shared import. -->
+  <Target Name="RemoveEditorGlueReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'$(UEProjectDir)' != ''">
+    <ItemGroup>
+      <EditorGlueProject Include="$(UEProjectDir)/Intermediate/UnrealSharp/UHT/Editor/*/*.csproj" />
+      <EditorGlueProject Include="$(UEProjectDir)/Plugins/**/Intermediate/UnrealSharp/UHT/Editor/*/*.csproj" />
+      <Reference Remove="@(EditorGlueProject->'%(Filename)');@(GameGlueProject->'%(Filename)');@(InstalledGlue)" />
+    </ItemGroup>
+  </Target>
+</Project>

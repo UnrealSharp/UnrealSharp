@@ -1,5 +1,4 @@
 using AutomationTool;
-using EpicGames.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,7 +41,8 @@ public class BuildUserGlue : BuildCommand
         ArgumentException.ThrowIfNullOrEmpty(outputDirectory);
 
         string SolutionDirectory = Path.Combine(command.GetUnrealSharpIntermediateDirectory(), "Build", targetType.ToString());
-        List<string> GlueProjectPaths = GetGlueProjectPaths(command, targetType);
+        ManagedBuildTarget Target = ManagedBuildTarget.FromCommand(command) with { Type = targetType, Configuration = buildConfig };
+        List<string> GlueProjectPaths = ProjectUtilities.GetGlueProjectPaths(command.GetUnrealProjectAndPluginFiles(Target), targetType);
 
         if (GlueProjectPaths.Count == 0)
         {
@@ -56,7 +56,7 @@ public class BuildUserGlue : BuildCommand
 
         if (addReferences)
         {
-            AddUserProjectReferences(command);
+            AddUserProjectReferences(command, Target);
         }
     }
 
@@ -186,7 +186,7 @@ public class BuildUserGlue : BuildCommand
         CommandUtilities.RunCommand(nameof(BuildEmitLoadOrder), buildCommand, ActionArgs);
     }
 
-    private static void AddUserProjectReferences(BuildCommand command)
+    private static void AddUserProjectReferences(BuildCommand command, ManagedBuildTarget target)
     {
         string GlueFileName = AssemblyUtilities.MakeLoadOrderFileName(LoadOrderUtilities.GlueLoadOrderName);
         string GlueSource = PathUtilities.BuildOutputPath(command.GetProjectRootFolder());
@@ -202,7 +202,7 @@ public class BuildUserGlue : BuildCommand
             .Select(name => Path.Combine(GlueSource, name + ".dll"))
             .Where(File.Exists);
 
-        IEnumerable<FileInfo> ManagedProjects = command.GetManagedProjectFiles()
+        IEnumerable<FileInfo> ManagedProjects = command.GetModuleProjects(target)
             .Where(file => !file.Name.Contains("RuntimeGlue", StringComparison.OrdinalIgnoreCase));
 
         foreach (FileInfo Project in ManagedProjects)
@@ -227,24 +227,4 @@ public class BuildUserGlue : BuildCommand
         }
     }
 
-    private static List<string> GetGlueProjectPaths(BuildCommand command, TargetType targetType)
-    {
-        IEnumerable<FileReference> GameProjects = command.GetGameModules();
-
-        List<string> GlueProjectPaths = new List<string>();
-
-        foreach (FileReference Project in GameProjects)
-        {
-            string UhtOutputFolder = PathUtilities.GetUhtGeneratedOutputPath(Project.Directory.FullName, targetType);
-
-            if (!Directory.Exists(UhtOutputFolder))
-            {
-                continue;
-            }
-
-            GlueProjectPaths.AddRange(Directory.GetFiles(UhtOutputFolder, "*.csproj", SearchOption.AllDirectories));
-        }
-
-        return GlueProjectPaths;
-    }
 }

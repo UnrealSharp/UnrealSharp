@@ -74,13 +74,13 @@ public class BuildSolution : BuildCommand
         }
     }
 
-    private static void RunSingleBuild(string solutionFolder, string action, string configurationName, IList<string>? extraArguments)
+    internal static void RunSingleBuild(string projectOrFolder, string action, string configurationName, IList<string>? extraArguments)
     {
-        LoggerUtilities.LogUnrealSharpInfo($"Running dotnet {action} on {solutionFolder} (configuration: {configurationName}).");
+        LoggerUtilities.LogUnrealSharpInfo($"Running dotnet {action} on {projectOrFolder} (configuration: {configurationName}).");
 
         using DotnetProcess BuildSolutionProcess = new DotnetProcess();
         BuildSolutionProcess.StartInfo.ArgumentList.Add(action);
-        BuildSolutionProcess.StartInfo.ArgumentList.Add(solutionFolder);
+        BuildSolutionProcess.StartInfo.ArgumentList.Add(projectOrFolder);
         BuildSolutionProcess.StartInfo.ArgumentList.Add("--configuration");
         BuildSolutionProcess.StartInfo.ArgumentList.Add(configurationName);
 

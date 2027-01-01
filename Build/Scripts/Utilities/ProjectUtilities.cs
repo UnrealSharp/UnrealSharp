@@ -52,10 +52,22 @@ public static class ProjectUtilities
 
     internal static List<FileReference> GetUnrealProjectAndPluginFiles(this BuildCommand buildCommand, ManagedBuildTarget target)
     {
-        FileReference Project = buildCommand.GetUProjectFile();
-        List<FileReference> Files = GetEnabledPluginFiles(Project, target).ToList();
-        Files.Add(Project);
-        return Files;
+        return buildCommand.GetPluginSelection(target).Active;
+    }
+
+    internal static (List<FileReference> Active, List<FileReference> Inactive) GetPluginSelection(this BuildCommand command, ManagedBuildTarget target)
+    {
+        FileReference Project = command.GetUProjectFile();
+        ProjectDescriptor Descriptor = ProjectDescriptor.FromFile(Project);
+        var Available = ReadAvailablePlugins(Project, Descriptor);
+        var Enabled = GetEnabledPlugins(Available, Descriptor, target);
+        var Active = new List<FileReference> { Project };
+        var Inactive = new List<FileReference>();
+        foreach (PluginInfo Plugin in Available.Values)
+        {
+            (Enabled.Contains(Plugin.Name) ? Active : Inactive).Add(Plugin.File);
+        }
+        return (Active, Inactive);
     }
 
     public static List<FileInfo> GetUnrealSharpProjectFiles(this BuildCommand buildCommand, string folder)
@@ -66,9 +78,20 @@ public static class ProjectUtilities
     internal static List<FileInfo> GetUnrealSharpProjectFiles(this BuildCommand buildCommand, string folder, ManagedBuildTarget target)
     {
         List<FileReference> ProjectAndPluginFiles = GetUnrealProjectAndPluginFiles(buildCommand, target);
+        return GetProjects(ProjectAndPluginFiles, folder);
+    }
+
+    internal static IEnumerable<FileReference> GetProjectAndAvailablePlugins(this BuildCommand command)
+    {
+        FileReference Project = command.GetUProjectFile();
+        return ReadAvailablePlugins(Project, ProjectDescriptor.FromFile(Project)).Values.Select(plugin => plugin.File).Append(Project);
+    }
+
+    internal static List<FileInfo> GetProjects(IEnumerable<FileReference> descriptors, string folder)
+    {
         List<FileInfo> UnrealSharpProjectFiles = new List<FileInfo>();
         
-        foreach (FileReference ProjectFile in ProjectAndPluginFiles)
+        foreach (FileReference ProjectFile in descriptors)
         {
             string ProjectScriptFolder = Path.Combine(ProjectFile.Directory.FullName, folder);
 
@@ -84,18 +107,13 @@ public static class ProjectUtilities
         return UnrealSharpProjectFiles;
     }
     
-    public static IEnumerable<FileReference> GetGameModules(this BuildCommand buildCommand)
+    internal static List<string> GetGlueProjectPaths(IEnumerable<FileReference> descriptors, TargetType target)
     {
-        FileReference Project = buildCommand.GetUProjectFile();
-        
-        string PluginsFolder = Path.Combine(Project.Directory.FullName, "Plugins");
-        IEnumerable<FileReference> FoundPlugins = PluginsBase.EnumeratePlugins(new DirectoryReference(PluginsFolder));
-        
-        List<FileReference> GameModules = new List<FileReference>();
-        GameModules.AddRange(FoundPlugins);
-        GameModules.Add(Project);
-        
-        return GameModules;
+        return descriptors.Select(file => PathUtilities.GetUhtGeneratedOutputPath(file.Directory.FullName, target))
+            .Where(Directory.Exists)
+            .SelectMany(path => Directory.EnumerateFiles(path, "*.csproj", SearchOption.AllDirectories))
+            .Where(path => target == TargetType.Editor || !IsEditorOnlyProject(path))
+            .ToList();
     }
     
     public static List<FileInfo> GetManagedProjectFiles(this BuildCommand buildCommand)
@@ -106,6 +124,13 @@ public static class ProjectUtilities
     internal static List<FileInfo> GetManagedProjectFiles(this BuildCommand buildCommand, ManagedBuildTarget target)
     {
         return GetUnrealSharpProjectFiles(buildCommand, buildCommand.GetScriptDirectoryName(), target);
+    }
+
+    internal static IEnumerable<FileInfo> GetModuleProjects(this BuildCommand command, ManagedBuildTarget target)
+    {
+        string PackageProjectPath = PackageProjectUtilities.GetPath(command);
+        return command.GetManagedProjectFiles(target)
+            .Where(project => !project.FullName.Equals(PackageProjectPath, StringComparison.OrdinalIgnoreCase));
     }
     
     private static IEnumerable<FileInfo> GetManagedProjectsInDirectory(DirectoryInfo folder)
@@ -160,10 +185,8 @@ public static class ProjectUtilities
 
         return false;
     }
-    private static IEnumerable<FileReference> GetEnabledPluginFiles(FileReference project, ManagedBuildTarget target)
+    private static HashSet<string> GetEnabledPlugins(Dictionary<string, PluginInfo> AvailablePlugins, ProjectDescriptor Descriptor, ManagedBuildTarget target)
     {
-        ProjectDescriptor Descriptor = ProjectDescriptor.FromFile(project);
-        Dictionary<string, PluginInfo> AvailablePlugins = ReadAvailablePlugins(project, Descriptor);
         HashSet<string> EnabledPlugins = new(StringComparer.OrdinalIgnoreCase);
         Queue<PluginInfo> PendingPlugins = new(AvailablePlugins.Values.Where(plugin =>
             Plugins.IsPluginEnabledForTarget(plugin, Descriptor, target.Platform, target.Configuration, target.Type)));
@@ -198,7 +221,7 @@ public static class ProjectUtilities
             }
         }
 
-        return AvailablePlugins.Values.Where(plugin => EnabledPlugins.Contains(plugin.Name)).Select(plugin => plugin.File);
+        return EnabledPlugins;
     }
 
     private static Dictionary<string, PluginInfo> ReadAvailablePlugins(FileReference project, ProjectDescriptor descriptor)

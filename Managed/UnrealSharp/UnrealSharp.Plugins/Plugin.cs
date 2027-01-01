@@ -19,7 +19,10 @@ public class Plugin
     public Plugin(AssemblyName assemblyName, bool isCollectible, string assemblyPath)
     {
         AssemblyName = assemblyName;
-        
+
+#if !WITH_EDITOR
+        _loadContext = AssemblyLoadContext.GetLoadContext(typeof(Plugin).Assembly);
+#else
         Assembly? existingAssembly = AssemblyCache.GetUniqueAssembly(assemblyName.Name!);
         if (existingAssembly != null)
         {
@@ -41,6 +44,7 @@ public class Plugin
         {
             _loadContext = new PluginLoadContext(assemblyName.Name!, new AssemblyDependencyResolver(assemblyPath), isCollectible);
         }
+#endif
     }
 
     public void AddModuleInterfaceInit(Func<IModuleInterface> initFunction)
@@ -55,10 +59,14 @@ public class Plugin
             return false;
         }
         
-        Assembly assembly = _loadContext.LoadFromAssemblyName(AssemblyName);
+        Assembly assembly = AssemblyCache.GetAssembly(AssemblyName.Name!, _loadContext)
+                            ?? _loadContext.LoadFromAssemblyName(AssemblyName);
         Assembly = new WeakReference(assembly);
         
         RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+#if !WITH_EDITOR
+        PluginLoader.RegisterTypesAndModules(assembly);
+#endif
         
         StartupModule();
         return true;

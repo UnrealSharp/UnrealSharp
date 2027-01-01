@@ -17,7 +17,7 @@ public class BuildUserSolution : BuildCommand
     public override void ExecuteBuild()
     {
         ManagedBuildTarget Target = ManagedBuildTarget.FromCommand(this);
-        List<FileInfo> Projects = this.GetManagedProjectFiles(Target)
+        List<FileInfo> Projects = this.GetModuleProjects(Target)
             .Where(file => Target.Type == TargetType.Editor || !ProjectUtilities.IsEditorOnlyProject(file.FullName))
             .ToList();
         if (Projects.Count == 0)

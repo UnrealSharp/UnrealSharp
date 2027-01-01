@@ -1,7 +1,6 @@
 ﻿using System.Reflection;
 using System.Runtime.InteropServices;
 using UnrealSharp.Core;
-using UnrealSharp.UnrealSharpCore;
 
 namespace UnrealSharp.Plugins;
 
@@ -35,7 +34,9 @@ public unsafe struct PluginsCallbacks
         *outCallbacks = new PluginsCallbacks
         {
             LoadPlugin = &ManagedLoadPlugin,
+#if WITH_EDITOR
             UnloadPlugin = &ManagedUnloadPlugin,
+#endif
         };
     }
 }

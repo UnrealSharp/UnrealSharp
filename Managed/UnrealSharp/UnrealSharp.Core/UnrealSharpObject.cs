@@ -9,8 +9,10 @@ namespace UnrealSharp.Core;
 /// </summary>
 public class UnrealSharpObject : IDisposable
 {
-    internal static unsafe IntPtr Create(Type typeToCreate, IntPtr nativeObjectPtr, IntPtr constructionTarget)
+    internal static unsafe IntPtr Create(IntPtr typeHandle, IntPtr nativeObjectPtr, IntPtr constructionTarget)
     {
+        Type typeToCreate = NativeTypeRegistry.FromHandle(typeHandle)
+            ?? throw new InvalidOperationException("The provided type handle does not point to a valid type.");
         const BindingFlags bindingFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         ConstructorInfo? foundDefaultCtor = typeToCreate.GetConstructor(bindingFlags, Type.EmptyTypes);
             

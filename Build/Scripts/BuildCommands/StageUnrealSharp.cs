@@ -22,6 +22,11 @@ public class StageUnrealSharp : BuildCommand
             new("TargetPlatform", ParseParamValue("TargetPlatform", string.Empty)),
             new("TargetArchitecture", ParseParamValue("TargetArchitecture", string.Empty))
         ];
+
+        foreach (string Parameter in ParseParamValues("UserParams"))
+        {
+            ActionArgs.Add(new("UserParams", Parameter));
+        }
         
         CommandUtilities.RunCommand(nameof(PackageProject), this, ActionArgs);
     }

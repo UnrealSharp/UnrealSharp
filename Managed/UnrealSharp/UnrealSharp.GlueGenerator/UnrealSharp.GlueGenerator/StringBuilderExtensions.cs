@@ -64,7 +64,12 @@ public static class StringBuilderExtensions
         string jsonPropertyName = $"ReflectionMetadata_{safeName}";
         string registrationMethodName = $"Register_{safeName}";
 
-        builder.StartModuleInitializer(registrarClassName);
+        builder.StartModuleInitializer(registrarClassName, registrationMethodName);
+        foreach (string method in builder.ReflectedMethods)
+        {
+            builder.AppendLine($"[global::System.Diagnostics.CodeAnalysis.DynamicDependency(\"{method}\", typeof({type.FieldName}))]");
+        }
+        builder.ReflectedMethods.Clear();
 
         builder.AppendLine(
             $"public static void {registrationMethodName}() => " +
@@ -105,7 +110,7 @@ public static class StringBuilderExtensions
         builder.AppendLine();
     }
 
-    public static void StartModuleInitializer(this GeneratorStringBuilder builder, string initializerName)
+    public static void StartModuleInitializer(this GeneratorStringBuilder builder, string initializerName, string methodName)
     {
         builder.AppendLine();
         builder.AppendLine($"file static class {initializerName}");
@@ -113,6 +118,7 @@ public static class StringBuilderExtensions
         builder.AppendLine("#pragma warning disable CA2255");
         builder.AppendLine("[System.Runtime.CompilerServices.ModuleInitializer]");
         builder.AppendLine("#pragma warning restore CA2255");
+        builder.AppendLine($"internal static void Initialize() => global::UnrealSharp.Plugins.PluginLoader.RegisterOnLoad(typeof({initializerName}).Assembly, {methodName});");
     }
 
     public static void AllocateParameterBuffer(this GeneratorStringBuilder builder, string sizeName)

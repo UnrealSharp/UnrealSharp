@@ -28,7 +28,7 @@ public record UnrealModule : UnrealType
         builder.AppendLine("using UnrealSharp.Engine.Core.Modules;");
         builder.AppendLine("using UnrealSharp.Plugins;");
 
-        builder.StartModuleInitializer($"{FieldName.SourceName}ModuleRegistrar");
+        builder.StartModuleInitializer($"{FieldName.SourceName}ModuleRegistrar", "Register");
 
         builder.AppendLine("public static void Register()");
         builder.OpenBrace();

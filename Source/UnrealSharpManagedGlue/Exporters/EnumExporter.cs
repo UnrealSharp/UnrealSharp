@@ -39,7 +39,7 @@ public static class EnumExporter
         }
         
         stringBuilder.CloseBrace();
-        stringBuilder.EndGlueFile(enumObj);
+        stringBuilder.EndGlueFile(enumObj.GetStructName());
         
         FileExporter.SaveGlueToDisk(enumObj, stringBuilder);
     }

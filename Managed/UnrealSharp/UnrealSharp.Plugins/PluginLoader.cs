@@ -9,11 +9,46 @@ public static class PluginLoader
 {
 	private static readonly Dictionary<string, Plugin> Plugins = [];
 
+#if !WITH_EDITOR
+	// Native AOT runs module initializers before the host supplies the native callback table.
+	private static readonly Dictionary<Assembly, List<Action>> Registrations = [];
+#endif
+
+	public static void RegisterOnLoad(Assembly assembly, Action register)
+	{
+#if WITH_EDITOR
+		register();
+#else
+		if (!Registrations.TryGetValue(assembly, out var entries))
+		{
+			Registrations.Add(assembly, entries = []);
+		}
+		entries.Add(register);
+#endif
+	}
+
+#if !WITH_EDITOR
+	internal static void RegisterTypesAndModules(Assembly assembly)
+	{
+		if (Registrations.Remove(assembly, out var entries))
+		{
+			foreach (Action register in entries)
+			{
+				register();
+			}
+		}
+	}
+#endif
+
 	public static Assembly? LoadPlugin(string assemblyPath, bool isCollectible)
 	{
 		try
 		{
+#if !WITH_EDITOR
+			AssemblyName assemblyName = new AssemblyName(assemblyPath);
+#else
 			AssemblyName assemblyName = new AssemblyName(Path.GetFileNameWithoutExtension(assemblyPath));
+#endif
 
 			if (Plugins.TryGetValue(assemblyName.Name!, out Plugin? loadedPlugin))
 			{

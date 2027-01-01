@@ -41,6 +41,7 @@ public record UnrealInterface : UnrealClassBase
 
         typeBuilder.Build(builder);
 
+        builder.ReflectedMethods.Add("Wrap");
         builder.AppendLine($"static {FieldName.SourceName} Wrap(UnrealSharp.CoreUObject.UObject obj)");
         builder.OpenBrace();
         builder.AppendLine($"return new {FieldName.SourceName}Wrapper(obj);");

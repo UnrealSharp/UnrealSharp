@@ -122,9 +122,41 @@ public static class GeneratorStringBuilderUtilities
         stringBuilder.AppendLine();
     }
     
-    public static void EndGlueFile(this GeneratorStringBuilder stringBuilder, UhtField type)
+    public static void EndGlueFile(this GeneratorStringBuilder stringBuilder, string typeName,
+        IReadOnlyList<UhtFunction>? overrides = null, string? marshalMethod = null, string? delegateWrapper = null)
     {
+        stringBuilder.AppendLine();
+        stringBuilder.AppendLine("internal static partial class NativeBindingRegistration");
+        stringBuilder.OpenBrace();
+        if (overrides != null)
+        {
+            foreach (UhtFunction function in overrides)
+            {
+                stringBuilder.TryAddWithEditor(function);
+                PreserveMethod($"Invoke_{function.EngineName}");
+                stringBuilder.TryEndWithEditor(function);
+            }
+        }
+        if (marshalMethod != null)
+        {
+            PreserveMethod(marshalMethod);
+        }
+
+        stringBuilder.AppendLine($"private static void Register_{typeName}()");
+        stringBuilder.OpenBrace();
+        stringBuilder.AppendLine($"global::UnrealSharp.Core.NativeTypeRegistry.Register(typeof({typeName}));");
+        if (delegateWrapper != null)
+        {
+            stringBuilder.AppendLine($"global::UnrealSharp.Core.NativeTypeRegistry.Register(typeof({delegateWrapper}));");
+        }
         stringBuilder.CloseBrace();
+        stringBuilder.CloseBrace();
+        stringBuilder.EndNamespace();
+
+        void PreserveMethod(string methodName)
+        {
+            stringBuilder.AppendLine($"[global::System.Diagnostics.CodeAnalysis.DynamicDependency(\"{methodName}\", typeof({typeName}))]");
+        }
     }
     
     public static void DeclareType(this GeneratorStringBuilder stringBuilder, UhtType? type , string typeName, string declaredTypeName, string? baseType = null, bool isPartial = true, string? modifiers = "", List<UhtClass>? nativeInterfaces = default, List<string>? csInterfaces = default)

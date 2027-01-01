@@ -1,0 +1,48 @@
+<Project>
+  <PropertyGroup>
+    <UnrealSharpPluginDir>$(MSBuildThisFileDirectory)</UnrealSharpPluginDir>
+    <BindingsDir>$(UnrealSharpPluginDir)Managed/UnrealSharp/</BindingsDir>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <SelfContained>true</SelfContained>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+    <AssemblyName>UnrealSharp.Host</AssemblyName>
+    <AssemblyName Condition="'$(PublishAot)' == 'true'">UnrealSharp.Game</AssemblyName>
+    <NativeLib Condition="'$(PublishAot)' == 'true'">Shared</NativeLib>
+  </PropertyGroup>
+  <Import Project="$(UnrealSharpPluginDir)UnrealSharp.Build.props" />
+
+  <Import Project="$(UnrealSharpPluginDir)UnrealSharp.Glue.targets" />
+
+  <ItemGroup Condition="'$(DesignTimeBuild)' != 'true'">
+    <!-- Native exports must be declared in the assembly being published. -->
+    <Compile Include="$(BindingsDir)UnrealSharp.Plugins/Main.cs" />
+    <ProjectReference Include="$(BindingsDir)UnrealSharp.Plugins/UnrealSharp.Plugins.csproj" />
+    <ProjectReference Include="$(BindingsDir)UnrealSharp/UnrealSharp.csproj" />
+    <ProjectReference Include="$(BindingsDir)UnrealSharp.StaticVars/UnrealSharp.StaticVars.csproj" />
+    <ProjectReference Include="$(BindingsDir)UnrealSharp.Editor/UnrealSharp.Editor.csproj" Condition="'$(UETargetType)' == 'Editor'" />
+    <ProjectReference Include="$(BindingsDir)UnrealSharp.SourceGenerators/UnrealSharp.SourceGenerators.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="ValidateUnrealSharpPackage" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(UETargetType)' == 'Editor' and ('$(PublishAot)' == 'true' or '$(PublishTrimmed)' == 'true')" Text="The editor requires untrimmed CoreCLR." />
+    <ItemGroup Condition="'$(PublishAot)' != 'true'">
+      <RuntimeHostConfigurationOption Condition="'%(RuntimeHostConfigurationOption.Identity)' == 'System.Runtime.InteropServices.EnableConsumingManagedCodeFromNativeHosting'" Value="true" />
+    </ItemGroup>
+  </Target>
+  <!-- CoreCLR resolves the host library's unmanaged entry point by name. -->
+  <Target Name="RootUnrealSharpHost" AfterTargets="PrepareForILLink" Condition="'$(PublishAot)' != 'true'">
+    <ItemGroup>
+      <TrimmerRootAssembly Condition="'%(TrimmerRootAssembly.Identity)' == '@(IntermediateAssembly)'" RootMode="All" />
+    </ItemGroup>
+  </Target>
+  <Target Name="CollectUnrealSharpModules" AfterTargets="ResolveReferences">
+    <ItemGroup>
+      <UnrealSharpModuleCandidate Include="@(ReferenceCopyLocalPaths)"
+                                 Condition="'%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ProjectReference' and '%(ReferenceCopyLocalPaths.Extension)' == '.dll' and '%(ReferenceCopyLocalPaths.Filename)' != 'UnrealSharp.Editor'" />
+    </ItemGroup>
+  </Target>
+</Project>

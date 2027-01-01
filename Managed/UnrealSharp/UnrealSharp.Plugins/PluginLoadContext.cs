@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using System.IO;
+using UnrealSharp.Shared;
 
 namespace UnrealSharp.Plugins;
 
@@ -49,7 +50,11 @@ public class PluginLoadContext : AssemblyLoadContext
             }
         }
 
-        AssemblyCache.AddAssembly(newAssembly);
+        // UnrealSharp modules register themselves. Other dependencies are shared by the editor loader.
+        if (newAssembly.GetType(ModuleIdentity.FullName(assemblyName.Name)) == null)
+        {
+            AssemblyCache.AddAssembly(newAssembly);
+        }
         return newAssembly;
     }
 }

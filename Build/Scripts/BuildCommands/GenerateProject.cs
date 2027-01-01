@@ -48,6 +48,11 @@ public class GenerateProject : BuildCommand
 
         LoggerUtilities.LogUnrealSharpInfo($"Generated project '{ProjectName}' successfully.");
 
+        if (RunUSharpProjectSetup)
+        {
+            GeneratePackageProject.AddProject(this, ProjectPath, EditorOnly);
+        }
+
         if (ShouldGenerateSolution)
         {
             List<KeyValuePair<string, string>> ActionArgs = new List<KeyValuePair<string, string>>

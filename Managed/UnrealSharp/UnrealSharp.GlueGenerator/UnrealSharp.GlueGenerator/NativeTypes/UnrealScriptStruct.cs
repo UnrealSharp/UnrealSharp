@@ -60,6 +60,7 @@ public record UnrealScriptStruct : UnrealStruct
             $"public static {FieldName.SourceName} FromNative(IntPtr buffer) => new {FieldName.SourceName}(buffer);");
 
         builder.AppendLine();
+        builder.ReflectedMethods.Add("ToNative");
         builder.AppendLine("public void ToNative(IntPtr buffer)");
         builder.OpenBrace();
         builder.BeginUnsafeBlock();

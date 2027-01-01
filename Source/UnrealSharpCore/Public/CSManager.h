@@ -119,6 +119,7 @@ public:
 
 private:
 	void InitialAssemblyLoad();
+	UCSManagedAssembly* LoadAssembly(const FString& AssemblyName, const FString& AssemblyPath, bool bIsCollectible);
 	void OnEnginePreExit() { GUObjectArray.RemoveUObjectDeleteListener(this); }
 
 	UPROPERTY(Transient)

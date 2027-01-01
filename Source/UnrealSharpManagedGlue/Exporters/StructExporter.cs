@@ -159,7 +159,7 @@ public static class StructExporter
             ExportStructMarshaller(stringBuilder, structObj);
         }
         
-        stringBuilder.EndGlueFile(structObj);
+        stringBuilder.EndGlueFile(structName, marshalMethod: isBlittable || !isManualExport ? "ToNative" : null);
         FileExporter.SaveGlueToDisk(structObj, stringBuilder);
     }
 

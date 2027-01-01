@@ -98,7 +98,7 @@ public static class InterfaceExporter
         stringBuilder.CloseBrace();
         stringBuilder.CloseBrace();
         
-        stringBuilder.EndGlueFile(interfaceObj);
+        stringBuilder.EndGlueFile(interfaceName, marshalMethod: "Wrap");
         FileExporter.SaveGlueToDisk(interfaceObj, stringBuilder);
     }
 

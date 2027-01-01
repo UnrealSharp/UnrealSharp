@@ -3,6 +3,7 @@
 #include "CSBindsRegistry.h"
 #include "UnrealSharpCore.h"
 #include "CSDotnetUtilties.h"
+#include "CSInstallationUtilities.h"
 #include "CSManagedPluginCallbacks.h"
 #include "CSPathsUtilities.h"
 #include "HAL/PlatformProcess.h"
@@ -18,18 +19,40 @@ FCSDotNetRuntimeHost::~FCSDotNetRuntimeHost()
 	ShutdownManagedRuntime();
 }
 
-bool FCSDotNetRuntimeHost::InitializeManagedRuntime()
+FInitializeUnrealSharp FCSDotNetRuntimeHost::ResolveEntryPoint(const FString& WorkingDirectory)
 {
-	load_assembly_and_get_function_pointer_fn LoadAssemblyAndGetFunctionPointer = InitializeHost();
+	const FString EntryPointFunctionName = TEXT("InitializeUnrealSharp");
+#if !WITH_EDITOR
+	const FString NativePath = WorkingDirectory / (FString(TEXT("UnrealSharp.Game.")) + FPlatformProcess::GetModuleExtension());
+	if (FPaths::FileExists(NativePath))
+	{
+		// Native AOT libraries must remain loaded for the lifetime of the process.
+		void* NativeGameLibrary = FPlatformProcess::GetDllHandle(*NativePath);
+		if (!NativeGameLibrary)
+		{
+			UE_LOGFMT(LogUnrealSharp, Fatal, "Failed to load Native AOT game library '{0}'", NativePath);
+		}
+
+		auto Initialize = reinterpret_cast<FInitializeUnrealSharp>(FPlatformProcess::GetDllExport(NativeGameLibrary, *EntryPointFunctionName));
+		if (!Initialize)
+		{
+			UE_LOGFMT(LogUnrealSharp, Fatal, "Missing export '{0}' in '{1}'", EntryPointFunctionName, NativePath);
+		}
+		UE_LOGFMT(LogUnrealSharp, Display, "Loaded Native AOT game library '{0}'", NativePath);
+		return Initialize;
+	}
+#endif
+
+	const FString UnrealSharpLibraryAssembly = InstallationUtilities::IsUnrealSharpInstalled()
+		? WorkingDirectory / TEXT("UnrealSharp.Host.dll")
+		: FPaths::ConvertRelativePathToFull(Paths::GetUnrealSharpPluginsPath());
+	load_assembly_and_get_function_pointer_fn LoadAssemblyAndGetFunctionPointer = InitializeHost(UnrealSharpLibraryAssembly);
 	if (!LoadAssemblyAndGetFunctionPointer)
 	{
 		UE_LOGFMT(LogUnrealSharp, Fatal, "Failed to initialize Runtime Host. Check logs for more details.");
 	}
 
-	const FString EntryPointClassName = TEXT("UnrealSharp.Plugins.Main, UnrealSharp.Plugins");
-	const FString EntryPointFunctionName = TEXT("InitializeUnrealSharp");
-	const FString UnrealSharpLibraryAssembly = FPaths::ConvertRelativePathToFull(Paths::GetUnrealSharpPluginsPath());
-	const FString UserWorkingDirectory = FPaths::ConvertRelativePathToFull(Paths::GetUserAssemblyDirectory());
+	const FString EntryPointClassName = TEXT("UnrealSharp.Plugins.Main, ") + FPaths::GetBaseFilename(UnrealSharpLibraryAssembly);
 
 	DotNetUtilities::FHostStringConversion AssemblyPathConv = StringCast<DotNetUtilities::FHostChar>(*UnrealSharpLibraryAssembly);
 	DotNetUtilities::FHostStringConversion EntryPointClassConv = StringCast<DotNetUtilities::FHostChar>(*EntryPointClassName);
@@ -49,6 +72,13 @@ bool FCSDotNetRuntimeHost::InitializeManagedRuntime()
 		UE_LOGFMT(LogUnrealSharp, Fatal, "Failed to load assembly '{0}'. hostfxr error code: {1}", UnrealSharpLibraryAssembly, ErrorCode);
 	}
 
+	return InitializeUnrealSharp;
+}
+
+bool FCSDotNetRuntimeHost::InitializeManagedRuntime()
+{
+	const FString UserWorkingDirectory = Paths::GetUserAssemblyDirectory();
+	const FInitializeUnrealSharp InitializeUnrealSharp = ResolveEntryPoint(UserWorkingDirectory);
 	const FTCHARToUTF8 WorkingDirectoryUtf8(*UserWorkingDirectory);
 
 	FCSInitializationResult InitializationResult;
@@ -136,10 +166,8 @@ FCSDotNetLayout FCSDotNetRuntimeHost::ResolveDotNetLayout(const FString& PluginA
 	return Layout;
 }
 
-load_assembly_and_get_function_pointer_fn FCSDotNetRuntimeHost::InitializeHost()
+load_assembly_and_get_function_pointer_fn FCSDotNetRuntimeHost::InitializeHost(const FString& PluginAssemblyPath)
 {
-	const FString PluginAssemblyPath = FPaths::ConvertRelativePathToFull(Paths::GetUnrealSharpPluginsPath());
-
 	const FCSDotNetLayout Layout = ResolveDotNetLayout(PluginAssemblyPath);
 	if (!Layout.IsValid())
 	{

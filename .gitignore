@@ -81,5 +81,4 @@ obj/
 !Directory.Build.props
 !UnrealSharp.Shared.props
 !UnrealSharp.Build.props
-!UnrealSharp.AOT.props
 !UnrealSharp.Automation.props

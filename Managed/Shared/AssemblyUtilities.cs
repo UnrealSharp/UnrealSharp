@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
@@ -19,15 +20,17 @@ public static class AssemblyUtilities
     private const string ManifestSuffix = ".LoadOrder.json";
     private const string DefaultManifestName = "Assembly";
 
-    private sealed class AssemblyInfo
+    internal sealed class AssemblyInfo
     {
         public readonly string Name;
         public readonly List<string> References;
+        public readonly bool IsModule;
 
-        public AssemblyInfo(string name, List<string> references)
+        public AssemblyInfo(string name, List<string> references, bool isModule)
         {
             Name = name;
             References = references;
+            IsModule = isModule;
         }
     }
     
@@ -38,14 +41,16 @@ public static class AssemblyUtilities
 
     public static void EmitLoadOrder(List<string> pathsList, string publishPath, LoadOrderOptions loadOrderOptions, string? optionalName = null)
     {
-        string OutputFileName = (string.IsNullOrEmpty(optionalName) ? DefaultManifestName : optionalName) + ManifestSuffix;
+        EmitLoadOrder(pathsList.Select(ReadInfo).ToList(), publishPath, loadOrderOptions, optionalName);
+    }
 
-        List<AssemblyInfo> AssemblyInfos = new List<AssemblyInfo>();
-        for (int I = 0; I < pathsList.Count; I++)
+    internal static void EmitLoadOrder(List<AssemblyInfo> AssemblyInfos, string publishPath, LoadOrderOptions loadOrderOptions, string? optionalName)
+    {
+        if (AssemblyInfos.Count == 0)
         {
-            AssemblyInfo Info = ReadInfo(pathsList[I]);
-            AssemblyInfos.Add(Info);
+            return;
         }
+        string OutputFileName = (string.IsNullOrEmpty(optionalName) ? DefaultManifestName : optionalName) + ManifestSuffix;
 
         Dictionary<string, List<AssemblyInfo>> AssembliesByName = new Dictionary<string, List<AssemblyInfo>>(StringComparer.OrdinalIgnoreCase);
         for (int I = 0; I < AssemblyInfos.Count; I++)
@@ -120,7 +125,7 @@ public static class AssemblyUtilities
             }
         }
 
-        List<string> OrderedAssemblies = new List<string>(pathsList.Count);
+        List<string> OrderedAssemblies = new List<string>(AssemblyInfos.Count);
         while (Queue.Count > 0)
         {
             string Assembly = Queue.Dequeue();
@@ -184,7 +189,7 @@ public static class AssemblyUtilities
         File.WriteAllText(FullPath, JsonString);
     }
 
-    private static AssemblyInfo ReadInfo(string filePath)
+    internal static AssemblyInfo ReadInfo(string filePath)
     {
         using FileStream AssemblyFileStream = File.OpenRead(filePath);
         using PEReader PeReader = new PEReader(AssemblyFileStream);
@@ -200,7 +205,21 @@ public static class AssemblyUtilities
             References.Add(MetadataReader.GetString(AssemblyReference.Name));
         }
 
-        return new AssemblyInfo(AssemblyName, References);
+        return new AssemblyInfo(AssemblyName, References, HasModuleMarker(MetadataReader, AssemblyName));
+    }
+
+    private static bool HasModuleMarker(MetadataReader reader, string assemblyName)
+    {
+        string marker = ModuleIdentity.Marker(assemblyName);
+        foreach (TypeDefinitionHandle handle in reader.TypeDefinitions)
+        {
+            TypeDefinition type = reader.GetTypeDefinition(handle);
+            if (reader.StringComparer.Equals(type.Name, marker) && reader.StringComparer.Equals(type.Namespace, ModuleIdentity.Namespace))
+            {
+                return true;
+            }
+        }
+        return false;
     }
     
     public static List<string> ReadLoadOrder(string manifestPath)
