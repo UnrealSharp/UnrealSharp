@@ -33,7 +33,9 @@ DECLARE_UNREALSHARP_BINDER(Bind_UFunction)
 #endif
 				UScriptStruct* Struct = *CustomStructs++;
 				CustomStructParam->Struct = Struct;
-				EPropertyFlags Flags = Property->GetPropertyFlags() | CPF_BlueprintVisible | CPF_BlueprintReadOnly;
+				// Placeholder int flags describe int lifetime, not the concrete struct.
+				// StaticLink derives computed flags from the replacement struct.
+				EPropertyFlags Flags = (Property->GetPropertyFlags() & ~CPF_ComputedFlags) | CPF_BlueprintVisible | CPF_BlueprintReadOnly;
 				if (const auto CppStructOps = Struct->GetCppStructOps())
 				{
 					const auto Capabilities = CppStructOps->GetCapabilities();
