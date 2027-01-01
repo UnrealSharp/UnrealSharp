@@ -22,6 +22,7 @@
         </ProjectReference>
         
         <PackageReference Include="Microsoft.Build.Locator" />
+        <Compile Include="../../Shared/ModuleIdentity.cs" />
     </ItemGroup>
 
     

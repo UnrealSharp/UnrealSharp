@@ -18,6 +18,7 @@
     
     <ItemGroup>
         <Compile Include="..\UnrealSharp.SourceGenerator.Utilities\*.cs" />
+        <Compile Include="..\..\Shared\ModuleIdentity.cs" />
     </ItemGroup>
     
 </Project>
