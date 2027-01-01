@@ -41,7 +41,7 @@ public static class ScriptInterfaceExtensions
 
         IntPtr nativeClass = NativeReflectionHelper.GetNativeField<T>();
         IntPtr wrapperHandle = Bind_UCSManager.CallFindOrCreateManagedInterfaceWrapper(uobject!.NativeObject, nativeClass);
-        return GCHandleUtilities.GetObjectFromHandlePtrFast<T>(wrapperHandle);
+        return GCHandleUtilities.GetObjectFromHandlePtr<T>(wrapperHandle);
     }
 
     /// <summary>
