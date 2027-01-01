@@ -55,9 +55,10 @@ public:
 	void ShutdownManagedRuntime();
 
 private:
+	FInitializeUnrealSharp ResolveEntryPoint(const FString& WorkingDirectory);
 	static FCSDotNetLayout ResolveDotNetLayout(const FString& PluginAssemblyPath);
 
-	load_assembly_and_get_function_pointer_fn InitializeHost();
+	load_assembly_and_get_function_pointer_fn InitializeHost(const FString& PluginAssemblyPath);
 	load_assembly_and_get_function_pointer_fn ConfigureRuntime(const FCSDotNetLayout& Layout) const;
 
 	template <typename FunctionPointer>

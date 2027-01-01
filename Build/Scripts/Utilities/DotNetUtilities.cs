@@ -21,29 +21,6 @@ public static class DotNetUtilities
 	
 	public static string DotnetFolder => Path.GetDirectoryName(DotNetExecutable)!;
 
-	public static string HostFxrFilename
-	{
-		get
-		{
-			if (OperatingSystem.IsWindows())
-			{
-				return "hostfxr.dll";
-			}
-
-			if (OperatingSystem.IsMacOS())
-			{
-				return "libhostfxr.dylib";
-			}
-
-			if (OperatingSystem.IsLinux())
-			{
-				return "libhostfxr.so";
-			}
-
-			throw new PlatformNotSupportedException("Unsupported platform");
-		}
-	}
-	
 	public static string DotNetExecutable
 	{
 		get
@@ -179,16 +156,6 @@ public static class DotNetUtilities
 		};
 	}
 	
-	public static string LatestHostFxrPath
-	{
-		get
-		{
-			string HostFxrDirectory = Path.Combine(DotnetFolder, "host", "fxr");
-			DotnetVersionInfo LatestHostFxrVersionInfo = ParseLatestDotnetVersionsInDirectory(HostFxrDirectory);
-			return Path.Combine(HostFxrDirectory, LatestHostFxrVersionInfo.VersionName, HostFxrFilename);
-		}
-	}
-
 	// Follows symlinks and skips shims (mise, asdf) that have no sdk/ folder next to them.
 	private static bool TryResolveSdkHost(string candidate, out string? resolved)
 	{

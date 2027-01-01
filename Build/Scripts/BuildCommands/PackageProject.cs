@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
 using AutomationTool;
 using UnrealBuildTool;
 using UnrealSharp.Automation.Utilities;
-using UnrealSharp.Shared;
 
 namespace UnrealSharp.Automation.BuildCommands;
 
@@ -16,12 +13,9 @@ namespace UnrealSharp.Automation.BuildCommands;
 [Help("UEBuildConfig=<Config>", "REQUIRED. The build configuration (Debug, Development, Shipping, Test).")]
 [Help("TargetPlatform=<Platform>", "Optional. Target platform. Defaults to Win64.")]
 [Help("TargetArchitecture=<Arch>", "Optional. Target architecture. Defaults to X64.")]
-[Help("NativeAOT", "Optional flag. Enables Native AOT compilation for the user solution.")]
-[Help("UserParams", "Optional. Additional parameters to forward to the user solution build. " + "These should be specified in the format -UserParams=\"-p:Property=Value\" -UserParams=\"--argument\".")]
+[Help("UserParams", "Additional arguments forwarded to dotnet publish.")]
 public class PackageProject : BuildCommand
 {
-    private const string ManagedFolderName = "Managed";
-    private const string BindingsProjectFolder = "UnrealSharp";
     private const int CleanupMaxAttempts = 5;
     private const int CleanupRetryDelayMs = 1000;
 
@@ -31,8 +25,7 @@ public class PackageProject : BuildCommand
         UnrealTargetConfiguration BuildConfiguration,
         UnrealTargetPlatform TargetPlatform,
         UnrealArch TargetArchitecture,
-        bool NativeAot,
-        string[]? UserParams = null);
+        string[] UserParams);
 
     public override void ExecuteBuild()
     {
@@ -45,21 +38,53 @@ public class PackageProject : BuildCommand
         ValidateOptions(options);
         LogOptions(options);
 
-        DotNetSdkUtilities.CopyGlobalJson(this);
+        string ProjectFile = PackageProjectUtilities.GetPath(this);
+        if (!File.Exists(ProjectFile))
+        {
+            throw new AutomationException($"Package project '{ProjectFile}' is required. Run GeneratePackageProject with the same -Project option and add the resulting .csproj to source control.");
+        }
 
-        string PublishFolder = PathUtilities.BuildOutputPath(options.ArchiveDirectory);
-        CleanBuildArtifacts(PublishFolder);
-
+        string Destination = PathUtilities.BuildOutputPath(options.ArchiveDirectory);
         string RuntimeIdentifier = DotNetSdkUtilities.GetDotNetRuntimeIdentifier(options.TargetPlatform, options.TargetArchitecture);
-        IList<string> Arguments = BuildBaseArguments(RuntimeIdentifier, options, PublishFolder);
+        // Staging an installed editor can read glue from the destination. Keep it intact through publish.
+        string WorkDirectory = Destination + "." + Path.GetRandomFileName();
+        string Staged = Path.Combine(WorkDirectory, "publish");
+        Directory.CreateDirectory(Staged);
+        try
+        {
+            IList<string> Arguments = BuildBaseArguments(RuntimeIdentifier, options, Staged);
+            PackageProjectUtilities.Publish(this, ProjectFile, options, Arguments, Staged);
+            EmitInstalledFlagFile(Staged);
+            ReplaceOutput(Staged, Destination);
+        }
+        finally
+        {
+            CleanBuildArtifacts(WorkDirectory);
+        }
 
-        BuildBindingsSolution(Arguments, options.BuildConfiguration);
-        BuildUserBindings(PublishFolder, options, Arguments);
-        BuildUserSolution(PublishFolder, Arguments, options);
-        
-        EmitInstalledFlagFile(PublishFolder);
+        LoggerUtilities.LogUnrealSharpInfo($"Packaging complete. Published files: {Destination}");
+    }
 
-        LoggerUtilities.LogUnrealSharpInfo($"Packaging complete. Published files: {PublishFolder}");
+    private static void ReplaceOutput(string staged, string destination)
+    {
+        if (!Directory.Exists(destination))
+        {
+            Directory.Move(staged, destination);
+            return;
+        }
+
+        string Previous = destination + "." + Path.GetRandomFileName();
+        Directory.Move(destination, Previous);
+        try
+        {
+            Directory.Move(staged, destination);
+        }
+        catch
+        {
+            Directory.Move(Previous, destination);
+            throw;
+        }
+        CleanBuildArtifacts(Previous);
     }
 
     private PackagingOptions ParseOptionsFromCommandLine()
@@ -74,11 +99,9 @@ public class PackageProject : BuildCommand
         string? ArchString = ParseOptionalStringParam("TargetArchitecture");
         UnrealArch TargetArchitecture = string.IsNullOrEmpty(ArchString) ? UnrealArch.X64 : UnrealArch.Parse(ArchString);
 
-        bool NativeAot = ParseParam("NativeAOT");
-
         string[] UserParams = ParseParamValues("UserParams");
 
-        return new PackagingOptions(ArchiveDirectory, TargetType, TargetConfiguration, TargetPlatform, TargetArchitecture, NativeAot, UserParams);
+        return new PackagingOptions(ArchiveDirectory, TargetType, TargetConfiguration, TargetPlatform, TargetArchitecture, UserParams);
     }
 
     private static void LogOptions(PackagingOptions options)
@@ -89,7 +112,6 @@ public class PackageProject : BuildCommand
         LoggerUtilities.LogUnrealSharpInfo($"Target Architecture: {options.TargetArchitecture}");
         LoggerUtilities.LogUnrealSharpInfo($"UE Build Configuration: {options.BuildConfiguration}");
         LoggerUtilities.LogUnrealSharpInfo($"UE Target Type: {options.TargetType}");
-        LoggerUtilities.LogUnrealSharpInfo($"Native AOT: {options.NativeAot}");
 
         if (options.UserParams is { Length: > 0 })
         {
@@ -106,17 +128,6 @@ public class PackageProject : BuildCommand
             throw new DirectoryNotFoundException($"Archive directory does not exist: {options.ArchiveDirectory}");
         }
 
-        if (options.NativeAot)
-        {
-            throw new NotSupportedException("Native AOT packaging is not currently supported. This option is reserved for future use and should not be set.");
-        }
-
-        string HostFxrPath = DotNetUtilities.LatestHostFxrPath;
-        if (!File.Exists(HostFxrPath))
-        {
-            throw new FileNotFoundException($"Could not locate hostfxr library at expected path: {HostFxrPath}. Ensure that the .NET SDK is installed and accessible.");
-        }
-
         ValidatePlatformArchitecture(options.TargetPlatform, options.TargetArchitecture);
     }
 
@@ -130,11 +141,6 @@ public class PackageProject : BuildCommand
 
     private static void CleanBuildArtifacts(string folder)
     {
-        if (!Directory.Exists(folder))
-        {
-            return;
-        }
-
         LoggerUtilities.LogUnrealSharpInfo($"Cleaning existing output at '{folder}'.");
 
         for (int Attempt = 1; Attempt <= CleanupMaxAttempts; Attempt++)
@@ -164,105 +170,12 @@ public class PackageProject : BuildCommand
             "--runtime", runtimeIdentifier,
 
             "-p:UseDefaultOutputPath=true",
-            
-            $"-p:PublishSelfContained={(options.NativeAot ? "false" : "true")}",
 
             $"-p:UETargetType={options.TargetType}",
             $"-p:UEBuildConfig={options.BuildConfiguration}",
 
-            $"-p:PublishDir=\"{publishFolder}\"",
+            $"-p:PublishDir={publishFolder}",
         ];
-    }
-
-    private void BuildBindingsSolution(IList<string> arguments, UnrealTargetConfiguration buildConfig)
-    {
-        string BindingsPath = Path.Combine(this.GetUnrealSharpRootFolder(), ManagedFolderName, BindingsProjectFolder);
-        BuildCommands.BuildSolution.RunBuild(BindingsPath, buildConfig, publish: true, arguments);
-    }
-
-    private void BuildUserSolution(string publishFolder, IList<string> buildArguments, PackagingOptions options)
-    {
-        ManagedBuildTarget Target = new(options.TargetPlatform, options.TargetType, options.BuildConfiguration);
-        List<FileInfo> ProjectFiles = this.GetManagedProjectFiles(Target)
-            .Where(file => !ProjectUtilities.IsEditorOnlyProject(file.FullName))
-            .ToList();
-        if (ProjectFiles.Count == 0)
-        {
-            LoggerUtilities.LogUnrealSharpInfo("No managed user projects found. Skipping user publish.");
-            return;
-        }
-
-        string SolutionDirectory = GenerateUserSolution.PrepareSolution(this, Target, ProjectFiles,
-            GenerateUserSolution.GetBuildDirectory(this, Target), "UnrealSharpUser", forceGenerate: true);
-
-        IList<string> BuildUserSolutionArguments = buildArguments;
-        if (options.UserParams is { Length: > 0 })
-        {
-            BuildUserSolutionArguments = new List<string>(buildArguments);
-            foreach (string UserParam in options.UserParams)
-            {
-                BuildUserSolutionArguments.Add(UserParam);
-            }
-        }
-
-        BuildCommands.BuildSolution.RunBuild(SolutionDirectory, options.BuildConfiguration, publish: true, BuildUserSolutionArguments);
-        
-        EmitUserLoadOrder(publishFolder, ProjectFiles);
-    }
-
-    private void BuildUserBindings(string publishFolder, PackagingOptions options, IList<string> buildArguments)
-    {
-        if (this.IsInstalledUnrealSharpBuild())
-        {
-            CopyInstalledGlue(publishFolder);
-            return;
-        }
-
-        LoggerUtilities.LogUnrealSharpInfo("Source build detected. Building glue from generated projects and emitting glue load order...");
-        BuildUserGlue.Build(this, options.TargetType, options.BuildConfiguration, publishFolder, false, buildArguments);
-    }
-
-    private static void EmitUserLoadOrder(string publishFolder, List<FileInfo> projectFiles)
-    {
-        LoadOrderOptions Options = new LoadOrderOptions
-        {
-            Collectible = false,
-            Priority = LoadOrderUtilities.UserLoadOrderPriority
-        };
-
-        LoadOrderUtilities.TryEmitLoadOrder(projectFiles.Select(file => file.FullName), publishFolder,
-            LoadOrderUtilities.UserLoadOrderName, Options, requireAllAssemblies: true);
-    }
-
-    private void CopyInstalledGlue(string publishFolder)
-    {
-        string GlueFileName = AssemblyUtilities.MakeLoadOrderFileName(LoadOrderUtilities.GlueLoadOrderName);
-        string GlueSource = PathUtilities.BuildOutputPath(this.GetProjectRootFolder());
-        string GlueManifest = Path.Combine(GlueSource, GlueFileName);
-
-        if (!File.Exists(GlueManifest))
-        {
-            LoggerUtilities.LogUnrealSharpWarning($"Runtime glue manifest not found at {GlueManifest}. Was the C++ project built at least once? Packaged build may be missing generated glue.");
-            return;
-        }
-
-        File.Copy(GlueManifest, Path.Combine(publishFolder, GlueFileName), true);
-
-        foreach (string AssemblyName in AssemblyUtilities.ReadLoadOrder(GlueManifest))
-        {
-            CopyIfExists(Path.Combine(GlueSource, AssemblyName + ".dll"), publishFolder);
-            CopyIfExists(Path.Combine(GlueSource, AssemblyName + ".pdb"), publishFolder);
-        }
-    }
-
-    private static void CopyIfExists(string sourceFile, string destFolder)
-    {
-        if (!File.Exists(sourceFile))
-        {
-            return;
-        }
-
-        File.Copy(sourceFile, Path.Combine(destFolder, Path.GetFileName(sourceFile)), true);
     }
 
     private void EmitInstalledFlagFile(string publishFolder)

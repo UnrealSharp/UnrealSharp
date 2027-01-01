@@ -22,6 +22,7 @@
         </ProjectReference>
         
         <PackageReference Include="Microsoft.Build.Locator" Condition="'$(UETargetType)' == 'Editor'" />
+        <Compile Remove="Main.cs" Condition="'$(UETargetType)' != 'Editor'" />
         <Compile Include="../../Shared/ModuleIdentity.cs" />
     </ItemGroup>
 
