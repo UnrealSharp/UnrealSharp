@@ -23,7 +23,7 @@ namespace UnrealSharp::Json
             return true;
         }
         
-        UE_LOGFMT(LogUnrealSharpRapidJson, Fatal, "Missing or invalid field '{1}'", FieldName);
+        UE_LOGFMT(LogUnrealSharpRapidJson, Fatal, "Missing or invalid field '{0}'", FieldName);
     }
     
     UNREALSHARPUTILITIES_API bool ReadBoolField(bool& Destination, FConstObject Object, FStringView FieldName, bool bIsOptional = false);
