@@ -184,12 +184,7 @@ public static class IncrementalCompilationManager
             compiledProjects.Add(new CompiledProject(project, state, updatedCompilation, image));
         }
 
-        List<string> assemblies = new List<string>(SolutionManager.UnrealSharpWorkspace.CurrentSolution.Projects.Count());
-
-        foreach (Project project in SolutionManager.UnrealSharpWorkspace.CurrentSolution.Projects)
-        {
-            assemblies.Add(GetAssemblyOutputPath(project));
-        }
+        List<string> assemblies = SolutionManager.CurrentProjects.Select(GetAssemblyOutputPath).ToList();
 
         string outputDir = Path.GetDirectoryName(assemblies[0])!;
 

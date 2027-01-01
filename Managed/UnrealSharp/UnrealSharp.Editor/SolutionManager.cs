@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.CodeAnalysis.Text;
 using UnrealSharp.Core;
 using UnrealSharp.Editor.Utilities;
+using UnrealSharp.Plugins;
 using UnrealSharp.UnrealSharpEditor;
 
 namespace UnrealSharp.Editor;
@@ -65,7 +66,9 @@ public sealed class GenState
 public static class SolutionManager
 {
     public static readonly MSBuildWorkspace UnrealSharpWorkspace = MSBuildWorkspace.Create();
-    public static IList<Project> CurrentProjects => UnrealSharpWorkspace.CurrentSolution.Projects.ToList();
+    public static IList<Project> CurrentProjects => UnrealSharpWorkspace.CurrentSolution.Projects
+        .Where(project => AssemblyCache.GetUniqueAssembly(project.AssemblyName)?.IsCollectible == true)
+        .ToList();
     private static readonly ConcurrentDictionary<ProjectId, GenState> States = new();
 
     public static async void LoadSolutionAsync(string solutionPath, IntPtr callbackPtr)
@@ -75,7 +78,7 @@ public static class SolutionManager
             string fullSolutionPath = Path.GetFullPath(solutionPath);
             await UnrealSharpWorkspace.OpenSolutionAsync(fullSolutionPath);
             
-            IList<Project> projects = UnrealSharpWorkspace.CurrentSolution.Projects.ToList();
+            IList<Project> projects = CurrentProjects;
         
             foreach (Project project in projects)
             {
@@ -226,7 +229,7 @@ public static class SolutionManager
     
     public static Project? GetProjectByName(string projectName)
     {
-        foreach (Project project in UnrealSharpWorkspace.CurrentSolution.Projects)
+        foreach (Project project in CurrentProjects)
         {
             if (project.Name == projectName)
             {
@@ -245,7 +248,7 @@ public static class SolutionManager
 
     public static Compilation? GetCompilationByAssemblyName(string assemblyName)
     {
-        foreach (Project project in UnrealSharpWorkspace.CurrentSolution.Projects)
+        foreach (Project project in CurrentProjects)
         {
             Compilation? compilation = GetProjectState(project.Id)?.InitialCompilation;
             if (compilation?.AssemblyName == assemblyName)

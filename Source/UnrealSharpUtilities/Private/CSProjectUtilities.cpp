@@ -47,10 +47,10 @@ void UnrealSharp::Project::DiscoverLoadOrderManifests(TArray<FCSLoadOrderManifes
 		JsonObject->TryGetNumberField(TEXT("Priority"), Manifest.Priority);
 		JsonObject->TryGetBoolField(TEXT("Collectible"), Manifest.bCollectible);
 
-		Manifest.AssemblyPaths.Reserve(Order->Num());
+		Manifest.AssemblyNames.Reserve(Order->Num());
 		for (const TSharedPtr<FJsonValue>& Entry : *Order)
 		{
-			Manifest.AssemblyPaths.Add(FPaths::Combine(UserAssemblyDirectory, Entry->AsString() + TEXT(".dll")));
+			Manifest.AssemblyNames.Add(Entry->AsString());
 		}
 
 		OutManifests.Add(MoveTemp(Manifest));

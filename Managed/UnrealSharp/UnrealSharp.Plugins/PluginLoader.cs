@@ -13,7 +13,11 @@ public static class PluginLoader
 	{
 		try
 		{
+#if !WITH_EDITOR
+			AssemblyName assemblyName = new AssemblyName(assemblyPath);
+#else
 			AssemblyName assemblyName = new AssemblyName(Path.GetFileNameWithoutExtension(assemblyPath));
+#endif
 
 			if (Plugins.TryGetValue(assemblyName.Name!, out Plugin? loadedPlugin))
 			{

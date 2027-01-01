@@ -152,18 +152,26 @@ void UCSManager::InitialAssemblyLoad()
 	{
 		UE_LOGFMT(LogUnrealSharp, Display, "Loading assemblies from manifest: {0} (Priority: {1}", Manifest.Name, Manifest.Priority);
 		
-		for (const FString& Path : Manifest.AssemblyPaths)
+		for (const FString& Name : Manifest.AssemblyNames)
 		{
-			LoadAssemblyByPath(Path, Manifest.bCollectible);
+			LoadUserAssemblyByName(*Name, Manifest.bCollectible);
 		}
 	}
 }
 
 UCSManagedAssembly* UCSManager::LoadAssemblyByPath(const FString& AssemblyPath, bool bIsCollectible)
 {
+#if WITH_EDITOR
+	return LoadAssembly(FPaths::GetBaseFilename(AssemblyPath), AssemblyPath, bIsCollectible);
+#else
+	return LoadAssembly(FPaths::GetBaseFilename(AssemblyPath), FString(), false);
+#endif
+}
+
+UCSManagedAssembly* UCSManager::LoadAssembly(const FString& AssemblyName, const FString& AssemblyPath, bool bIsCollectible)
+{
 	UCSManagedAssembly* Assembly;
 	
-	const FString AssemblyName = FPaths::GetBaseFilename(AssemblyPath);
 	if (UCSManagedAssembly* ExistingAssembly = FindAssembly(*AssemblyName))
 	{
 		if (ExistingAssembly->IsAssemblyLoaded())
@@ -187,20 +195,28 @@ UCSManagedAssembly* UCSManager::LoadAssemblyByPath(const FString& AssemblyPath, 
 		return nullptr;
 	}
 
-	UE_LOGFMT(LogUnrealSharp, Display, "Successfully loaded assembly at {0}.", AssemblyPath);
+	UE_LOGFMT(LogUnrealSharp, Display, "Successfully loaded assembly {0}.", AssemblyName);
 	return Assembly;
 }
 
 UCSManagedAssembly* UCSManager::LoadUserAssemblyByName(const FName AssemblyName, bool bIsCollectible)
 {
+#if WITH_EDITOR
 	const FString AssemblyPath = FPaths::Combine(UnrealSharp::Paths::GetUserAssemblyDirectory(), AssemblyName.ToString() + TEXT(".dll"));
 	return LoadAssemblyByPath(AssemblyPath, bIsCollectible);
+#else
+	return LoadAssembly(AssemblyName.ToString(), FString(), false);
+#endif
 }
 
 UCSManagedAssembly* UCSManager::LoadPluginAssemblyByName(const FName AssemblyName, bool bIsCollectible)
 {
+#if WITH_EDITOR
 	const FString AssemblyPath = FPaths::Combine(UnrealSharp::Paths::GetPluginAssembliesPath(), AssemblyName.ToString() + TEXT(".dll"));
 	return LoadAssemblyByPath(AssemblyPath, bIsCollectible);
+#else
+	return LoadUserAssemblyByName(AssemblyName);
+#endif
 }
 
 UCSManagedAssembly* UCSManager::FindOwningAssembly(UField* Field)

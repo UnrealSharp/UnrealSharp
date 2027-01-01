@@ -5,23 +5,11 @@ struct FCSLoadOrderManifest
 	FString Name;
 	int32 Priority = 0;
 	bool bCollectible = true;
-	TArray<FString> AssemblyPaths;
+	TArray<FString> AssemblyNames;
 	
 	bool ContainsAssembly(const FString& AssemblyName) const
 	{
-		bool bFound = false;
-		for (const FString& Path : AssemblyPaths)
-		{
-			if (FPaths::GetCleanFilename(Path) != AssemblyName && FPaths::GetBaseFilename(Path) != AssemblyName)
-			{
-				continue;
-			}
-			
-			bFound = true;
-			break;
-		}
-		
-		return bFound;
+		return AssemblyNames.Contains(AssemblyName) || (AssemblyName.EndsWith(TEXT(".dll")) && AssemblyNames.Contains(FPaths::GetBaseFilename(AssemblyName)));
 	}
 };
 

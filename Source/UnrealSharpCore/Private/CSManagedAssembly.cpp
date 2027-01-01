@@ -16,16 +16,13 @@ FCSAssemblyEvents::FCSAssemblyEvent FCSAssemblyEvents::OnAssemblyUnloaded;
 
 void UCSManagedAssembly::Initialize(const FStringView InAssemblyPath, bool bInIsCollectible)
 {
-	if (!AssemblyFilePath.IsEmpty())
+	if (!InAssemblyPath.IsEmpty())
 	{
-		return;
-	}
-
-	AssemblyFilePath = FPaths::ConvertRelativePathToFull(InAssemblyPath.GetData());
-
+		AssemblyFilePath = FPaths::ConvertRelativePathToFull(InAssemblyPath.GetData());
 #if defined(_WIN32)
-	AssemblyFilePath.ReplaceInline(TEXT("/"), TEXT("\\"));
+		AssemblyFilePath.ReplaceInline(TEXT("/"), TEXT("\\"));
 #endif
+	}
 
 	bIsCollectible = bInIsCollectible;
 
@@ -44,7 +41,7 @@ bool UCSManagedAssembly::LoadAssembly()
 		return true;
 	}
 
-	if (!FPaths::FileExists(AssemblyFilePath))
+	if (!AssemblyFilePath.IsEmpty() && !FPaths::FileExists(AssemblyFilePath))
 	{
 		UE_LOGFMT(LogUnrealSharp, Error, "Assembly path does not exist: {0}", AssemblyFilePath);
 		return false;
@@ -52,11 +49,12 @@ bool UCSManagedAssembly::LoadAssembly()
 
 	bIsLoading = true;
 
-	FGCHandle NewAssemblyGCHandle = GetManagedPluginCallbacks().LoadPlugin(*AssemblyFilePath, bIsCollectible);
+	const FString Identifier = AssemblyFilePath.IsEmpty() ? GetName() : AssemblyFilePath;
+	FGCHandle NewAssemblyGCHandle = GetManagedPluginCallbacks().LoadPlugin(*Identifier, bIsCollectible);
 
 	if (NewAssemblyGCHandle.IsNull())
 	{
-		UE_LOGFMT(LogUnrealSharp, Fatal, "Failed to load assembly: {0}", AssemblyFilePath);
+		UE_LOGFMT(LogUnrealSharp, Fatal, "Failed to load assembly: {0}", Identifier);
 	}
 
 	AssemblyHandle = MakeShared<FGCHandle>(NewAssemblyGCHandle);
